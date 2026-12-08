@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>부부 미국주식 자산관리 &amp; 리밸런싱 계산기</title>
+  <!-- 스마트폰 홈 화면 설치형 웹앱(PWA) 메타 설정 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="부부 미국주식" />
+  <meta name="application-name" content="부부 미국주식" />
+  <meta name="theme-color" content="#0d192b" />
+  <link id="app-icon-link" rel="icon" type="image/svg+xml" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" />
+  <link id="pwa-manifest-link" rel="manifest" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace'],
+          },
+          colors: {
+            navy: {
+              850: '#132238',
+              900: '#0d192b',
+              950: '#08101c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f3f5f8;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    }
+    @media (min-width: 768px) {
+      body {
+        padding-bottom: 0;
+      }
+    }
+    .num-font {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.7;
+    }
+    .tab-active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    .tab-inactive {
+      background-color: #ffffff;
+      color: #475569;
+    }
+    .tab-inactive:hover {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .mobile-bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 영역 -->
+  <header class="bg-navy-900 text-white shadow-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              안전 30% : 공격 70% 모델
+            </span>
+            <button id="open-install-btn" type="button" onclick="openAppInstallModal()"
+              class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/30 hover:bg-blue-500/50 active:scale-95 text-blue-100 border border-blue-400/50 transition cursor-pointer">
+              📱 홈 화면 앱 설치 안내
+            </button>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight mt-1.5 text-white">
+            부부 미국주식 자산관리 &amp; 리밸런싱 대시보드
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            SGOV(10%) · SCHD(20%) · VOO(50%) · IONQ·SPCX·PLTR·ADM(각 5%)
+          </p>
+        </div>
+
+        <!-- 우측 컨트롤: 부부 계좌 선택 + 삼성증권 환율 입력 -->
+        <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-2.5">
+          <!-- 부부 계좌 전환 스위처 -->
+          <div class="inline-flex items-center bg-navy-950 p-1 rounded-xl border border-slate-700/80">
+            <button id="profile-btn-husband" type="button" onclick="switchProfile('husband')"
+              class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-blue-600 text-white shadow-sm cursor-pointer">
+              👨 남편 계좌
+            </button>
+            <button id="profile-btn-wife" type="button" onclick="switchProfile('wife')"
+              class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white cursor-pointer">
+              👩 아내 계좌
+            </button>
+          </div>
+
+          <!-- 삼성증권 기준 환율 입력 박스 -->
+          <div class="flex flex-col items-start lg:items-end">
+            <div class="flex flex-wrap items-center bg-navy-850 border border-slate-700 rounded-xl px-3 py-1.5 gap-1.5">
+              <span id="rate-live-dot" class="w-2 h-2 rounded-full bg-emerald-400" title="삼성증권 환율 즉시 적용"></span>
+              <label for="global-exchange-rate" class="text-xs font-semibold text-blue-300 whitespace-nowrap">삼성증권 환율</label>
+              <select id="samsung-spread-select" onchange="handleSamsungSpreadChange(this.value)"
+                class="bg-navy-950 text-slate-200 text-[11px] font-medium rounded-lg px-1.5 py-1 border border-slate-700 focus:outline-none focus:border-blue-400 cursor-pointer"
+                title="삼성증권 해외주식 환율우대 기준 선택">
+                <option value="0.0005" selected>우대 95% (+0.05%)</option>
+                <option value="0.0010">우대 90% (+0.10%)</option>
+                <option value="0">매매기준율 (0%)</option>
+                <option value="direct">직접 수정됨</option>
+              </select>
+              <input id="global-exchange-rate" type="number" step="0.01" min="500" max="3000" value="1315.33"
+                class="w-24 bg-navy-950 text-white text-right text-sm font-bold num-font rounded-lg px-2.5 py-1 border border-blue-500/60 focus:outline-none focus:border-blue-400"
+                oninput="handleExchangeRateChange(this.value)" />
+              <span class="text-xs text-slate-300">원/$</span>
+              <button type="button" onclick="pasteSamsungRate()"
+                class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-[11px] font-semibold transition whitespace-nowrap cursor-pointer"
+                title="삼성증권 앱에서 복사한 환율 붙여넣기">
+                📋 붙여넣기
+              </button>
+              <a href="https://www.samsungpop.com" target="_blank" rel="noopener noreferrer"
+                class="px-2 py-1 rounded-lg bg-blue-600/90 hover:bg-blue-500 text-white text-[11px] font-semibold transition whitespace-nowrap"
+                title="삼성증권 공식 홈페이지 열기">
+                삼성증권 ↗
+              </a>
+            </div>
+            <span id="rate-status-text" class="text-[11px] text-emerald-300 mt-1 pr-1">
+              삼성증권 95% 우대 환율(1,315.33원) 자동 입력됨 · 필요시 바로 수정
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- 3단계 페이지 내비게이션 탭 (1.매수계산 -> 2.보유자산/리밸런싱 -> 3.연말250만절세) -->
+    <nav class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-6" aria-label="페이지 전환">
+      <button id="tab-btn-1" type="button" onclick="switchTab(1)" class="tab-active flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 block">STEP 01 · 월 적립 투자</span>
+          <span class="text-sm sm:text-base font-bold">🛒 원화 적립 &amp; 잔돈 제로 매수표</span>
+        </div>
+        <span class="text-lg">→</span>
+      </button>
+
+      <button id="tab-btn-2" type="button" onclick="switchTab(2)" class="tab-inactive flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 block">STEP 02 · 자산 입력 &amp; 진단</span>
+          <span class="text-sm sm:text-base font-bold">📊 보유자산 입력 &amp; 리밸런싱 안내</span>
+        </div>
+        <span class="text-lg">→</span>
+      </button>
+
+      <button id="tab-btn-3" type="button" onclick="switchTab(3)" class="tab-inactive flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider opacity-75 block">STEP 03 · 연말 절세 실행</span>
+          <span class="text-sm sm:text-base font-bold">🧾 연 250만 원 양도세 절세 매도·재매수</span>
+        </div>
+        <span class="text-lg">✓</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- PAGE 1: 원화 적립 매수 계산기 (전 종목 고른 매수 + 잔돈 최소화) -->
+    <!-- ===================================================================== -->
+    <section id="page-1" class="space-y-6">
+      <!-- 입력 컨트롤 카드 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div class="space-y-3 flex-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="invest-krw-input" class="text-sm font-bold text-slate-800">
+                이번 달 투자할 원화 금액 (<span class="profile-name-text text-blue-600">남편 계좌</span> 기준)
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="setInvestKrw(350000)" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-slate-700 transition cursor-pointer">35만 원</button>
+                <button type="button" onclick="setInvestKrw(700000)" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-slate-700 transition cursor-pointer">70만 원</button>
+                <button type="button" onclick="setInvestKrw(1400000)" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-slate-700 transition cursor-pointer">140만 원</button>
+                <button type="button" onclick="setInvestKrw(2000000)" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-slate-700 transition cursor-pointer">200만 원</button>
+              </div>
+            </div>
+            <div class="relative">
+              <input id="invest-krw-input" type="number" step="10000" min="0" value="700000"
+                class="w-full text-xl sm:text-2xl font-extrabold num-font text-slate-900 bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3 pr-12 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                oninput="handleInvestKrwChange(this.value)" />
+              <span class="absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold text-slate-500">원</span>
+            </div>
+          </div>
+
+          <!-- 환전 및 매수 결과 요약 미니 카드 3개 -->
+          <div class="grid grid-cols-3 gap-3 lg:w-3/5">
+            <div class="bg-blue-50/80 border border-blue-100 rounded-xl p-3.5">
+              <p class="text-xs font-medium text-blue-700">환전 총 달러</p>
+              <p id="p1-total-usd" class="text-lg sm:text-xl font-extrabold num-font text-blue-950 mt-1">$0.00</p>
+              <p id="p1-rate-note" class="text-[11px] text-blue-600 mt-0.5">환율 1,315.33원 적용</p>
+            </div>
+            <div class="bg-emerald-50/80 border border-emerald-100 rounded-xl p-3.5">
+              <p class="text-xs font-medium text-emerald-700">실제 매수 합계</p>
+              <p id="p1-spent-usd" class="text-lg sm:text-xl font-extrabold num-font text-emerald-950 mt-1">$0.00</p>
+              <p id="p1-spent-pct" class="text-[11px] text-emerald-600 mt-0.5">자금 소진율 0%</p>
+            </div>
+            <div class="bg-amber-50/80 border border-amber-100 rounded-xl p-3.5">
+              <p class="text-xs font-medium text-amber-700">최종 남는 잔돈</p>
+              <p id="p1-leftover-usd" class="text-lg sm:text-xl font-extrabold num-font text-amber-950 mt-1">$0.00</p>
+              <p id="p1-leftover-krw" class="text-[11px] text-amber-600 mt-0.5">약 0원</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 잔돈 최소화 & 전 종목 고른 매수 안내 배너 -->
+        <div class="mt-4 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+          <div class="space-y-0.5">
+            <div>
+              <span class="font-bold text-slate-800">💡 스마트 고른 매수 &amp; 잔돈 제로 로직:</span>
+              기본 온주 배정 후 남은 달러로 <span class="font-semibold text-blue-700">아직 1주도 못 산(0주) 종목을 먼저 1주씩 고르게 채운 뒤</span>, 목표 비중에 가장 못 미친 종목 순으로 추가 매수합니다.
+            </div>
+            <div class="text-[11px] text-slate-500">
+              ※ 현재 주가($)를 직접 수정하면 1·2·3페이지 전체 계산에 즉시 반영됩니다.
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <label class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer select-none">
+              <input id="p1-even-spread-toggle" type="checkbox" checked class="w-3.5 h-3.5 text-blue-600 rounded"
+                onchange="handleEvenSpreadToggle(this.checked)" />
+              <span class="text-[11px] font-bold text-slate-700">전 종목 고르게 담기(0주 우선)</span>
+            </label>
+            <span id="p1-weight-warning" class="hidden text-rose-600 font-bold whitespace-nowrap">⚠️ 비중 합계 100% 아님</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1페이지 매수 배분 테이블 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              종목별 매수 수량 배분표 (<span class="profile-name-text text-blue-600">남편 계좌</span>)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              비율대로 온주를 먼저 배정한 뒤, 남은 자투리 달러를 활용해 남는 돈이 거의 없도록 추가 수량(+주)을 자동 배정했습니다.
+            </p>
+          </div>
+          <button type="button" onclick="applyPlannedBuyToHoldings()"
+            class="px-3.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition cursor-pointer self-start sm:self-auto">
+            ➕ 이번 매수 수량을 2페이지 보유자산에 반영
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                <th class="py-3 px-4">구분 / 종목</th>
+                <th class="py-3 px-3 text-right">목표 비중</th>
+                <th class="py-3 px-3 text-right">목표 배분액($)</th>
+                <th class="py-3 px-3 text-right bg-blue-50/50 text-blue-900">현재 주가($)</th>
+                <th class="py-3 px-3 text-center">기본 배정</th>
+                <th class="py-3 px-3 text-center bg-emerald-50/60 text-emerald-900">최종 매수 주수</th>
+                <th class="py-3 px-3 text-right">실제 매수 금액($ / 원)</th>
+                <th class="py-3 px-4 text-right">실제 매수 비중</th>
+              </tr>
+            </thead>
+            <tbody id="p1-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- JS 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PAGE 2: 보유자산 입력 & 리밸런싱 안내 (두번째 페이지) -->
+    <!-- ===================================================================== -->
+    <section id="page-2" class="hidden space-y-6">
+      <!-- 상단 총자산 & 안전:공격 비율 진단 카드 4개 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p class="text-xs font-bold text-slate-500">총 투자 원금 (<span class="profile-name-text text-blue-600">남편 계좌</span>)</p>
+          <p id="p2-total-cost-usd" class="text-xl sm:text-2xl font-extrabold num-font text-slate-900 mt-1">$0.00</p>
+          <p id="p2-total-cost-krw" class="text-xs text-slate-500 mt-1">약 0원</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p class="text-xs font-bold text-slate-500">현재 총 평가자산</p>
+          <p id="p2-total-eval-usd" class="text-xl sm:text-2xl font-extrabold num-font text-blue-950 mt-1">$0.00</p>
+          <p id="p2-total-eval-krw" class="text-xs font-semibold text-blue-600 mt-1">약 0원</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <p class="text-xs font-bold text-slate-500">총 평가손익 &amp; 수익률</p>
+          <p id="p2-total-pl-usd" class="text-xl sm:text-2xl font-extrabold num-font text-emerald-600 mt-1">+$0.00 (0.0%)</p>
+          <p id="p2-total-pl-krw" class="text-xs text-slate-500 mt-1">약 0원</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-500">안전 : 공격 현재 비율</p>
+            <span class="text-[11px] font-semibold text-slate-400">목표 30 : 70</span>
+          </div>
+          <p id="p2-ratio-text" class="text-lg sm:text-xl font-extrabold num-font text-slate-900 mt-1">0.0% : 0.0%</p>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex mt-2">
+            <div id="p2-safe-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 30%"></div>
+            <div id="p2-attack-bar" class="bg-blue-600 h-full transition-all duration-300" style="width: 70%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 보유 수량 & 평단가 입력 + 리밸런싱 통합 테이블 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              종목별 보유 현황 입력 &amp; 리밸런싱 계산표 (<span class="profile-name-text text-blue-600">남편 계좌</span>)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              파란색 칸(<span class="font-semibold text-blue-700">보유 수량 · 평균 단가 · 현재 주가</span>)에 직접 입력하면 수익률, 리밸런싱 수량, 3페이지 연말 양도세 계산까지 실시간 연동됩니다.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="clearHoldings()" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+              보유수량 0으로 초기화
+            </button>
+            <button type="button" onclick="loadSampleHoldings()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700 transition cursor-pointer">
+              예시 데이터 불러오기
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                <th class="py-3 px-4">종목 (목표비중)</th>
+                <th class="py-3 px-2.5 text-right bg-blue-50/50 text-blue-900">보유 수량(주)</th>
+                <th class="py-3 px-2.5 text-right bg-blue-50/50 text-blue-900">평균 단가($)</th>
+                <th class="py-3 px-2.5 text-right bg-blue-50/50 text-blue-900">현재 주가($)</th>
+                <th class="py-3 px-3 text-right">평가금액($ / 원)</th>
+                <th class="py-3 px-3 text-right">평가손익 &amp; 수익률</th>
+                <th class="py-3 px-3 text-center">현재 비중</th>
+                <th class="py-3 px-4 text-right bg-amber-50/50 text-amber-950">리밸런싱 가이드</th>
+              </tr>
+            </thead>
+            <tbody id="p2-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- JS 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 펀드매니저의 리밸런싱 실행 코멘트 박스 -->
+      <div id="p2-rebalance-advice" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <!-- JS 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PAGE 3: 연말 250만 원 양도소득세 절세 매도·재매수 계산기 (세번째 페이지) -->
+    <!-- ===================================================================== -->
+    <section id="page-3" class="hidden space-y-6">
+      <!-- 절세 설정 및 요약 카드 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-1">
+              해외주식 양도소득세 기본공제 전략
+            </span>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">
+              연말 250만 원 비과세 한도 맞춤 매도 &amp; 즉시 재매수 계산기 (<span class="profile-name-text text-blue-600">남편 계좌</span>)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              2페이지에 입력하신 보유 수량과 평단가를 바탕으로, 세금(22%) 없이 취득단가를 최대로 높일 수 있는 매도·재매수 수량을 산출합니다.
+            </p>
+          </div>
+
+          <!-- 손익통산 옵션 토글 -->
+          <label class="inline-flex items-center gap-2.5 bg-slate-50 border border-slate-200 px-3.5 py-2.5 rounded-xl cursor-pointer select-none">
+            <input id="p3-loss-harvest-toggle" type="checkbox" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+              onchange="handleTaxOptionChange()" />
+            <span class="text-xs sm:text-sm font-semibold text-slate-800">평가손실 종목 손익통산 포함</span>
+          </label>
+        </div>
+
+        <!-- 입력 파라미터 & 결과 요약 그리드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <label for="p3-tax-limit" class="text-xs font-bold text-slate-600 block">목표 비과세 차익 한도 (원)</label>
+            <input id="p3-tax-limit" type="number" step="100000" min="0" value="2500000"
+              class="w-full mt-1.5 text-base sm:text-lg font-extrabold num-font text-slate-900 bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-600"
+              oninput="handleTaxOptionChange()" />
+            <p class="text-[11px] text-slate-500 mt-1">1인당 기본공제 연 250만 원</p>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <label for="p3-already-realized" class="text-xs font-bold text-slate-600 block">올해 이미 확정한 양도손익 (원)</label>
+            <input id="p3-already-realized" type="number" step="100000" value="0"
+              class="w-full mt-1.5 text-base sm:text-lg font-extrabold num-font text-slate-900 bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-600"
+              oninput="handleTaxOptionChange()" />
+            <p class="text-[11px] text-slate-500 mt-1">기실현 수익은 +, 손실은 - 입력</p>
+          </div>
+
+          <div class="bg-emerald-50/80 rounded-xl p-4 border border-emerald-200">
+            <p class="text-xs font-bold text-emerald-800">추천 매도 시 확정 양도차익</p>
+            <p id="p3-summary-gain" class="text-lg sm:text-xl font-extrabold num-font text-emerald-950 mt-1.5">0원</p>
+            <p id="p3-summary-remaining" class="text-[11px] text-emerald-700 mt-1">잔여 공제 한도: 2,500,000원</p>
+          </div>
+
+          <div class="bg-indigo-50/80 rounded-xl p-4 border border-indigo-200">
+            <p class="text-xs font-bold text-indigo-800">미래 양도소득세 절감 효과</p>
+            <p id="p3-summary-tax-saved" class="text-lg sm:text-xl font-extrabold num-font text-indigo-950 mt-1.5">약 0원 절감</p>
+            <p id="p3-summary-sell-total" class="text-[11px] text-indigo-700 mt-1">총 매도·재매수 규모: $0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3페이지 종목별 연말 매도·재매수 실행표 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200">
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">
+            종목별 연말 비과세 매도 &amp; 즉시 재매수 실행표 (<span class="profile-name-text text-blue-600">남편 계좌</span>)
+          </h3>
+          <p class="text-xs text-slate-500 mt-0.5">
+            수익률이 높은 종목부터 우선 매도하여 적은 매도 금액으로 연간 비과세 한도(250만 원)를 효율적으로 채우고 평단가를 높입니다.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] sm:text-xs font-bold text-slate-600 uppercase">
+                <th class="py-3 px-4">종목</th>
+                <th class="py-3 px-3 text-right">보유 수량</th>
+                <th class="py-3 px-3 text-right">평단가 → 현재가</th>
+                <th class="py-3 px-3 text-right">1주당 평가손익</th>
+                <th class="py-3 px-3 text-center bg-rose-50/60 text-rose-900">연말 매도 수량</th>
+                <th class="py-3 px-3 text-right">확정 양도차익(원)</th>
+                <th class="py-3 px-3 text-center bg-emerald-50/60 text-emerald-900">즉시 재매수</th>
+                <th class="py-3 px-4 text-right">재매수 후 새 평단가</th>
+              </tr>
+            </thead>
+            <tbody id="p3-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- JS 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="bg-slate-50 px-5 py-4 border-t border-slate-200 text-xs text-slate-600 space-y-1">
+          <p class="font-bold text-slate-800">📌 연말 절세 매도·재매수 실전 체크리스트</p>
+          <p>• 미국 주식은 체결일 기준 <strong>T+1 영업일</strong>에 결제되므로, 매년 <strong>12월 26~28일경</strong>까지 매도 체결을 완료해야 해당 연도 양도소득으로 인정됩니다.</p>
+          <p>• 매도 주문이 체결된 직후 같은 수량만큼 즉시 재매수하면 포트폴리오 비중은 그대로 유지되면서 취득단가만 올라가 추후 양도세(22%)가 줄어듭니다.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터: 데이터 백업 및 초기화 -->
+  <footer class="bg-white border-t border-slate-200 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        ※ 모든 입력 데이터는 현재 기기(브라우저)에 자동 저장됩니다. 투자 판단을 위한 참고용 도구이며 최종 투자 책임은 본인에게 있습니다.
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" onclick="openAppInstallModal()" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/60 hover:bg-blue-100 text-blue-800 font-semibold transition cursor-pointer">
+          📱 홈 화면 앱 설치
+        </button>
+        <button type="button" onclick="exportDataJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+          💾 설정 백업 (복사)
+        </button>
+        <button type="button" onclick="openImportModal()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold transition cursor-pointer">
+          📂 백업 불러오기
+        </button>
+        <button type="button" onclick="openResetModal()" class="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 font-semibold transition cursor-pointer">
+          ↺ 전체 초기화
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 스마트폰 전용 하단 고정 앱 탭 바 -->
+  <nav class="mobile-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_20px_rgba(15,23,42,0.08)]" aria-label="모바일 하단 메뉴">
+    <div class="grid grid-cols-3 h-16">
+      <button id="mob-tab-1" type="button" onclick="switchTab(1)" class="flex flex-col items-center justify-center gap-0.5 text-blue-600 font-extrabold transition cursor-pointer">
+        <span class="text-lg leading-none">🛒</span>
+        <span class="text-[11px]">1. 매수표</span>
+      </button>
+      <button id="mob-tab-2" type="button" onclick="switchTab(2)" class="flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium transition cursor-pointer">
+        <span class="text-lg leading-none">📊</span>
+        <span class="text-[11px]">2. 보유자산</span>
+      </button>
+      <button id="mob-tab-3" type="button" onclick="switchTab(3)" class="flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium transition cursor-pointer">
+        <span class="text-lg leading-none">🧾</span>
+        <span class="text-[11px]">3. 연말절세</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 스마트폰 홈 화면 앱 설치 가이드 모달 (body 최상위 레벨 배치) -->
+  <div id="app-install-modal" onclick="if(event.target === this) closeAppInstallModal()"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+            방법 1 · 홈 화면 설치형 웹앱 (PWA)
+          </span>
+          <h3 class="text-lg font-extrabold text-slate-900 mt-1">📱 부부 스마트폰에 앱으로 설치하기</h3>
+        </div>
+        <button type="button" onclick="closeAppInstallModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2 py-0.5 rounded-lg hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs sm:text-sm text-slate-700">
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-1.5">
+          <p class="font-bold text-slate-900">1단계. 전용 웹 주소 만들기 (최초 1회 · 1분)</p>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            이 HTML 파일 이름을 <strong>index.html</strong>로 저장한 뒤, PC에서 무료 호스팅(<strong>Netlify Drop</strong> 또는 <strong>GitHub Pages</strong>)에 올려 전용 인터넷 주소를 생성합니다.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-blue-50/70 rounded-xl p-3.5 border border-blue-100 space-y-1">
+            <p class="font-bold text-blue-950 text-xs">🍎 아이폰 (Safari)</p>
+            <ol class="list-decimal list-inside text-[11px] text-blue-900 space-y-1 leading-relaxed">
+              <li>Safari로 전용 주소 접속</li>
+              <li>하단 <strong>[공유 □↑]</strong> 버튼 터치</li>
+              <li><strong>[홈 화면에 추가]</strong> 선택</li>
+            </ol>
+          </div>
+          <div class="bg-emerald-50/70 rounded-xl p-3.5 border border-emerald-100 space-y-1">
+            <p class="font-bold text-emerald-950 text-xs">🤖 갤럭시 (Chrome / 삼성인터넷)</p>
+            <ol class="list-decimal list-inside text-[11px] text-emerald-900 space-y-1 leading-relaxed">
+              <li>브라우저로 전용 주소 접속</li>
+              <li>우측 상단 <strong>[⋮]</strong> 또는 <strong>[≡]</strong> 터치</li>
+              <li><strong>[홈 화면에 추가 / 앱 설치]</strong> 선택</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="bg-amber-50/80 rounded-xl p-3 border border-amber-200/80 text-[11px] text-amber-950 leading-relaxed">
+          💡 <strong>부부 데이터 동기화 팁:</strong> 각자 폰에 설치하면 입력값이 기기별로 자동 저장됩니다. 남편·아내 데이터를 서로 넘겨줄 때는 하단 <strong>[💾 설정 백업 (복사)]</strong>을 눌러 카카오톡으로 보낸 뒤 상대방 폰에서 <strong>[📂 백업 불러오기]</strong>를 누르면 그대로 적용됩니다.
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="copyCurrentPageUrl()" class="px-3.5 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer">
+          🔗 현재 주소 복사하기
+        </button>
+        <button type="button" onclick="closeAppInstallModal()" class="px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+          확인 완료
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed bottom-20 md:bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div id="toast-content" class="bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700">
+      알림 메시지
+    </div>
+  </div>
+
+  <!-- 커스텀 모달 (백업 불러오기 / 전체 초기화) -->
+  <div id="custom-modal" onclick="if(event.target === this) closeModal()"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <h3 id="modal-title" class="text-lg font-bold text-slate-900">제목</h3>
+      <p id="modal-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">설명</p>
+      <textarea id="modal-textarea" rows="4" class="hidden w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-blue-600" placeholder="여기에 백업 텍스트를 붙여넣으세요..."></textarea>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer">취소</button>
+        <button id="modal-confirm-btn" type="button" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT 전체 계산 및 상태 관리 엔진 -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'couple_us_stock_portfolio_v2';
+
+    const DEFAULT_STOCKS = [
+      { ticker: 'SGOV', name: '초단기 미 국채 ETF', category: '방어 ETF', group: 'safe', targetWeight: 10, currentPrice: 100.40 },
+      { ticker: 'SCHD', name: '슈왑 미국 배당성장 ETF', category: '방어 ETF', group: 'safe', targetWeight: 20, currentPrice: 28.50 },
+      { ticker: 'VOO',  name: '뱅가드 S&P 500 ETF', category: '공격 ETF', group: 'attack', targetWeight: 50, currentPrice: 545.00 },
+      { ticker: 'IONQ', name: '아이온큐 (양자컴퓨팅)', category: '공격 개별주', group: 'attack', targetWeight: 5, currentPrice: 38.00 },
+      { ticker: 'SPCX', name: '스페이스X (우주·스타링크)', category: '공격 개별주', group: 'attack', targetWeight: 5, currentPrice: 152.00 },
+      { ticker: 'PLTR', name: '팔란티어 (AI 소프트웨어)', category: '공격 개별주', group: 'attack', targetWeight: 5, currentPrice: 177.50 },
+      { ticker: 'ADM',  name: '아처 대니얼스 (농업·곡물)', category: '공격 개별주', group: 'attack', targetWeight: 5, currentPrice: 68.00 }
+    ];
+
+    const SAMPLE_HOLDINGS = {
+      husband: {
+        investKrw: 700000,
+        taxLimitKrw: 2500000,
+        alreadyRealizedKrw: 0,
+        useLossHarvesting: true,
+        positions: {
+          SGOV: { qty: 18, avgPrice: 100.10 },
+          SCHD: { qty: 130, avgPrice: 26.20 },
+          VOO:  { qty: 18, avgPrice: 485.00 },
+          IONQ: { qty: 32, avgPrice: 24.50 },
+          SPCX: { qty: 7, avgPrice: 135.00 },
+          PLTR: { qty: 7, avgPrice: 112.00 },
+          ADM:  { qty: 14, avgPrice: 71.50 }
+        }
+      },
+      wife: {
+        investKrw: 700000,
+        taxLimitKrw: 2500000,
+        alreadyRealizedKrw: 0,
+        useLossHarvesting: true,
+        positions: {
+          SGOV: { qty: 15, avgPrice: 100.15 },
+          SCHD: { qty: 110, avgPrice: 26.50 },
+          VOO:  { qty: 15, avgPrice: 492.00 },
+          IONQ: { qty: 25, avgPrice: 26.00 },
+          SPCX: { qty: 6, avgPrice: 135.00 },
+          PLTR: { qty: 6, avgPrice: 120.00 },
+          ADM:  { qty: 12, avgPrice: 70.00 }
+        }
+      }
+    };
+
+    function createDefaultState() {
+      return {
+        activeTab: 1,
+        activeProfile: 'husband',
+        baseMarketRate: 1314.67,
+        samsungSpread: '0.0005',
+        exchangeRate: 1315.33,
+        rateUserEdited: false,
+        evenSpreadMode: true,
+        stocks: JSON.parse(JSON.stringify(DEFAULT_STOCKS)),
+        profiles: JSON.parse(JSON.stringify(SAMPLE_HOLDINGS))
+      };
+    }
+
+    function loadState() {
+      const def = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
+
+        const merged = {
+          ...def,
+          ...parsed,
+          stocks: Array.isArray(parsed.stocks) && parsed.stocks.length === DEFAULT_STOCKS.length
+            ? parsed.stocks.map((s, idx) => ({ ...DEFAULT_STOCKS[idx], ...s }))
+            : def.stocks,
+          profiles: {
+            husband: {
+              ...def.profiles.husband,
+              ...(parsed.profiles && parsed.profiles.husband ? parsed.profiles.husband : {}),
+              positions: {
+                ...def.profiles.husband.positions,
+                ...(parsed.profiles && parsed.profiles.husband && parsed.profiles.husband.positions ? parsed.profiles.husband.positions : {})
+              }
+            },
+            wife: {
+              ...def.profiles.wife,
+              ...(parsed.profiles && parsed.profiles.wife ? parsed.profiles.wife : {}),
+              positions: {
+                ...def.profiles.wife.positions,
+                ...(parsed.profiles && parsed.profiles.wife && parsed.profiles.wife.positions ? parsed.profiles.wife.positions : {})
+              }
+            }
+          }
+        };
+        if (!merged.exchangeRate || isNaN(merged.exchangeRate) || merged.exchangeRate <= 0) {
+          merged.exchangeRate = 1315.33;
+        }
+        return merged;
+      } catch (e) {
+        return def;
+      }
+    }
+
+    let state = loadState();
+    let lastP1Plan = [];
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // 스토리지 제한 환경 무시
+      }
+    }
+
+    function getActiveProfileData() {
+      return state.profiles[state.activeProfile] || state.profiles.husband;
+    }
+
+    function getRate() {
+      const r = parseFloat(state.exchangeRate);
+      return (!isNaN(r) && r > 0) ? r : 1315.33;
+    }
+
+    function fmtUsd(num) {
+      const val = Number(num) || 0;
+      return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtKrw(num) {
+      const val = Math.round(Number(num) || 0);
+      return val.toLocaleString('ko-KR') + '원';
+    }
+
+    function fmtSignedKrw(num) {
+      const val = Math.round(Number(num) || 0);
+      const prefix = val > 0 ? '+' : '';
+      return prefix + val.toLocaleString('ko-KR') + '원';
+    }
+
+    function fmtSignedUsd(num) {
+      const val = Number(num) || 0;
+      const prefix = val > 0 ? '+' : (val < 0 ? '-' : '');
+      return prefix + '$' + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // -------------------------------------------------------------------------
+    // 상단 공통 컨트롤: 탭 전환 / 부부 계좌 전환 / 환율 제어
+    // -------------------------------------------------------------------------
+    function switchTab(tabNum) {
+      state.activeTab = tabNum;
+      saveState();
+
+      [1, 2, 3].forEach(num => {
+        const btn = document.getElementById(`tab-btn-${num}`);
+        const mobBtn = document.getElementById(`mob-tab-${num}`);
+        const sec = document.getElementById(`page-${num}`);
+        if (btn) {
+          btn.className = (num === tabNum)
+            ? 'tab-active flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer'
+            : 'tab-inactive flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer';
+        }
+        if (mobBtn) {
+          mobBtn.className = (num === tabNum)
+            ? 'flex flex-col items-center justify-center gap-0.5 text-blue-600 font-extrabold transition cursor-pointer'
+            : 'flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium transition cursor-pointer';
+        }
+        if (sec) {
+          if (num === tabNum) sec.classList.remove('hidden');
+          else sec.classList.add('hidden');
+        }
+      });
+
+      if (window.innerWidth < 768) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      renderAll();
+    }
+
+    function switchProfile(profileKey) {
+      state.activeProfile = profileKey;
+      saveState();
+
+      const hBtn = document.getElementById('profile-btn-husband');
+      const wBtn = document.getElementById('profile-btn-wife');
+      if (hBtn && wBtn) {
+        if (profileKey === 'husband') {
+          hBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-blue-600 text-white shadow-sm cursor-pointer';
+          wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white cursor-pointer';
+        } else {
+          wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-rose-600 text-white shadow-sm cursor-pointer';
+          hBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white cursor-pointer';
+        }
+      }
+
+      const labelText = profileKey === 'husband' ? '남편 계좌' : '아내 계좌';
+      const labelColor = profileKey === 'husband' ? 'text-blue-600' : 'text-rose-600';
+      document.querySelectorAll('.profile-name-text').forEach(el => {
+        el.textContent = labelText;
+        el.className = `profile-name-text ${labelColor}`;
+      });
+
+      const p = getActiveProfileData();
+      const krwInput = document.getElementById('invest-krw-input');
+      if (krwInput) krwInput.value = p.investKrw || 0;
+
+      const taxLimitEl = document.getElementById('p3-tax-limit');
+      if (taxLimitEl) taxLimitEl.value = p.taxLimitKrw ?? 2500000;
+
+      const realizedEl = document.getElementById('p3-already-realized');
+      if (realizedEl) realizedEl.value = p.alreadyRealizedKrw ?? 0;
+
+      const harvestEl = document.getElementById('p3-loss-harvest-toggle');
+      if (harvestEl) harvestEl.checked = p.useLossHarvesting !== false;
+
+      renderAll();
+      showToast(`${profileKey === 'husband' ? '👨 남편 계좌' : '👩 아내 계좌'} 데이터로 전환되었습니다.`);
+    }
+
+    function handleSamsungSpreadChange(spreadVal) {
+      state.samsungSpread = spreadVal;
+      if (spreadVal !== 'direct') {
+        const spread = parseFloat(spreadVal) || 0;
+        const base = state.baseMarketRate || 1314.67;
+        state.exchangeRate = Math.round(base * (1 + spread) * 100) / 100;
+        state.rateUserEdited = false;
+        const inputEl = document.getElementById('global-exchange-rate');
+        if (inputEl) inputEl.value = state.exchangeRate;
+      }
+      saveState();
+      updateRateStatusUI();
+      renderAll();
+    }
+
+    function handleExchangeRateChange(val) {
+      const rate = parseFloat(val);
+      if (!isNaN(rate) && rate > 0) {
+        state.exchangeRate = rate;
+        state.samsungSpread = 'direct';
+        state.rateUserEdited = true;
+        saveState();
+        updateRateStatusUI();
+        renderAll();
+      }
+    }
+
+    async function pasteSamsungRate() {
+      const inputEl = document.getElementById('global-exchange-rate');
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          const cleaned = parseFloat(String(text).replace(/[^0-9.]/g, ''));
+          if (!isNaN(cleaned) && cleaned >= 500 && cleaned <= 3000) {
+            if (inputEl) inputEl.value = cleaned;
+            handleExchangeRateChange(cleaned);
+            showToast(`✅ 삼성증권 환율 ${cleaned.toLocaleString()}원/$ 적용 완료!`);
+            return;
+          }
+        }
+      } catch (e) {
+        // 클립보드 권한 제한 시 입력창 포커스로 유도
+      }
+      if (inputEl) {
+        inputEl.focus();
+        inputEl.select();
+        showToast('📋 환율 칸이 선택되었습니다. 숫자를 바로 입력하거나 붙여넣으세요.');
+      }
+    }
+
+    function updateRateStatusUI() {
+      const dot = document.getElementById('rate-live-dot');
+      const statusText = document.getElementById('rate-status-text');
+      const spreadSelect = document.getElementById('samsung-spread-select');
+      const inputEl = document.getElementById('global-exchange-rate');
+
+      if (spreadSelect && state.samsungSpread) {
+        spreadSelect.value = state.samsungSpread;
+      }
+      if (inputEl && document.activeElement !== inputEl && state.exchangeRate) {
+        inputEl.value = state.exchangeRate;
+      }
+      if (!dot || !statusText) return;
+
+      const base = (state.baseMarketRate || 1314.67).toLocaleString();
+      if (state.samsungSpread === 'direct') {
+        dot.className = 'w-2 h-2 rounded-full bg-blue-400';
+        statusText.textContent = `직접 수정한 환율(${state.exchangeRate.toLocaleString()}원/$) 즉시 적용 중`;
+        statusText.className = 'text-[11px] text-blue-300 mt-1 pr-1';
+      } else if (state.samsungSpread === '0.0005') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        statusText.textContent = `삼성증권 95% 우대 환율(${state.exchangeRate.toLocaleString()}원) 자동 입력됨 · 필요시 바로 수정`;
+        statusText.className = 'text-[11px] text-emerald-300 mt-1 pr-1';
+      } else if (state.samsungSpread === '0.0010') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        statusText.textContent = `삼성증권 90% 우대 환율(${state.exchangeRate.toLocaleString()}원) 적용 중 (기준 ${base}원)`;
+        statusText.className = 'text-[11px] text-emerald-300 mt-1 pr-1';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        statusText.textContent = `매매기준율 ${base}원 적용 중`;
+        statusText.className = 'text-[11px] text-slate-300 mt-1 pr-1';
+      }
+    }
+
+    function applySamsungRateImmediately() {
+      if (!state.rateUserEdited) {
+        state.baseMarketRate = 1314.67;
+        const spread = parseFloat(state.samsungSpread);
+        const appliedSpread = isNaN(spread) ? 0.0005 : spread;
+        state.exchangeRate = Math.round(state.baseMarketRate * (1 + appliedSpread) * 100) / 100;
+      }
+      const inputEl = document.getElementById('global-exchange-rate');
+      if (inputEl && state.exchangeRate) {
+        inputEl.value = state.exchangeRate;
+      }
+      saveState();
+      updateRateStatusUI();
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 1: 원화 적립 & 전 종목 고른 매수 + 잔돈 제로 계산기
+    // -------------------------------------------------------------------------
+    function setInvestKrw(amount) {
+      const p = getActiveProfileData();
+      p.investKrw = Number(amount) || 0;
+      const inputEl = document.getElementById('invest-krw-input');
+      if (inputEl) inputEl.value = p.investKrw;
+      saveState();
+      renderPage1();
+    }
+
+    function handleInvestKrwChange(val) {
+      const p = getActiveProfileData();
+      const num = parseFloat(val);
+      p.investKrw = (!isNaN(num) && num >= 0) ? num : 0;
+      saveState();
+      renderPage1(true);
+    }
+
+    function handleEvenSpreadToggle(checked) {
+      state.evenSpreadMode = checked;
+      saveState();
+      renderPage1();
+    }
+
+    function handleStockPriceChange(ticker, val, sourcePage) {
+      const price = parseFloat(val);
+      if (!isNaN(price) && price > 0) {
+        const stock = state.stocks.find(s => s.ticker === ticker);
+        if (stock) {
+          stock.currentPrice = price;
+          saveState();
+          if (sourcePage === 1) {
+            updatePage1CalculatedCells();
+            renderPage2();
+            renderPage3();
+          } else {
+            updatePage2CalculatedCells();
+            renderPage1();
+            renderPage3();
+          }
+        }
+      }
+    }
+
+    function calculatePage1Allocation() {
+      const p = getActiveProfileData();
+      const rate = getRate();
+      const investKrw = Number(p.investKrw) || 0;
+      const totalUsd = investKrw / rate;
+
+      const items = state.stocks.map(s => {
+        const price = Math.max(0.01, Number(s.currentPrice) || 0);
+        const targetUsd = totalUsd * (s.targetWeight / 100);
+        const baseShares = Math.floor((targetUsd + 1e-9) / price);
+        return {
+          ...s,
+          price,
+          targetUsd,
+          baseShares,
+          extraShares: 0,
+          finalShares: baseShares
+        };
+      });
+
+      let spentUsd = items.reduce((sum, item) => sum + item.baseShares * item.price, 0);
+      let remUsd = Math.max(0, totalUsd - spentUsd);
+
+      if (state.evenSpreadMode) {
+        let addedZero = true;
+        while (addedZero) {
+          addedZero = false;
+          const zeroCandidates = items
+            .filter(it => it.finalShares === 0 && it.price <= remUsd + 1e-9)
+            .sort((a, b) => (b.targetUsd - a.targetUsd) || (a.price - b.price));
+
+          if (zeroCandidates.length > 0) {
+            const pick = zeroCandidates[0];
+            pick.extraShares += 1;
+            pick.finalShares += 1;
+            remUsd -= pick.price;
+            spentUsd += pick.price;
+            addedZero = true;
+          }
+        }
+      }
+
+      let addedMore = true;
+      let guard = 0;
+      while (addedMore && guard < 1000) {
+        guard++;
+        addedMore = false;
+        const candidates = items.filter(it => it.price <= remUsd + 1e-9);
+        if (candidates.length === 0) break;
+
+        candidates.sort((a, b) => {
+          const ratioA = a.targetUsd > 0 ? (a.finalShares * a.price) / a.targetUsd : 999;
+          const ratioB = b.targetUsd > 0 ? (b.finalShares * b.price) / b.targetUsd : 999;
+          if (Math.abs(ratioA - ratioB) > 1e-6) return ratioA - ratioB;
+          return b.targetWeight - a.targetWeight;
+        });
+
+        const best = candidates[0];
+        best.extraShares += 1;
+        best.finalShares += 1;
+        remUsd -= best.price;
+        spentUsd += best.price;
+        addedMore = true;
+      }
+
+      lastP1Plan = items;
+      return { investKrw, rate, totalUsd, spentUsd, remUsd, items };
+    }
+
+    function updatePage1SummaryCards(plan) {
+      const { investKrw, rate, totalUsd, spentUsd, remUsd } = plan;
+      const pct = totalUsd > 0 ? (spentUsd / totalUsd) * 100 : 0;
+
+      const elTotalUsd = document.getElementById('p1-total-usd');
+      const elRateNote = document.getElementById('p1-rate-note');
+      const elSpentUsd = document.getElementById('p1-spent-usd');
+      const elSpentPct = document.getElementById('p1-spent-pct');
+      const elLeftUsd = document.getElementById('p1-leftover-usd');
+      const elLeftKrw = document.getElementById('p1-leftover-krw');
+
+      if (elTotalUsd) elTotalUsd.textContent = fmtUsd(totalUsd);
+      if (elRateNote) elRateNote.textContent = `환율 ${rate.toLocaleString()}원 적용 (${fmtKrw(investKrw)})`;
+      if (elSpentUsd) elSpentUsd.textContent = fmtUsd(spentUsd);
+      if (elSpentPct) elSpentPct.textContent = `자금 소진율 ${pct.toFixed(1)}%`;
+      if (elLeftUsd) elLeftUsd.textContent = fmtUsd(remUsd);
+      if (elLeftKrw) elLeftKrw.textContent = `약 ${fmtKrw(remUsd * rate)}`;
+
+      const totalWeight = state.stocks.reduce((acc, s) => acc + (Number(s.targetWeight) || 0), 0);
+      const warnEl = document.getElementById('p1-weight-warning');
+      if (warnEl) {
+        if (Math.abs(totalWeight - 100) > 0.01) warnEl.classList.remove('hidden');
+        else warnEl.classList.add('hidden');
+      }
+    }
+
+    function updatePage1CalculatedCells() {
+      const plan = calculatePage1Allocation();
+      updatePage1SummaryCards(plan);
+
+      plan.items.forEach(item => {
+        const spentItemUsd = item.finalShares * item.price;
+        const spentItemKrw = spentItemUsd * plan.rate;
+        const actualPct = plan.spentUsd > 0 ? (spentItemUsd / plan.spentUsd) * 100 : 0;
+
+        const targetEl = document.getElementById(`p1-target-${item.ticker}`);
+        const baseEl = document.getElementById(`p1-base-${item.ticker}`);
+        const finalEl = document.getElementById(`p1-final-${item.ticker}`);
+        const spentEl = document.getElementById(`p1-spent-${item.ticker}`);
+        const pctEl = document.getElementById(`p1-actpct-${item.ticker}`);
+
+        if (targetEl) targetEl.textContent = fmtUsd(item.targetUsd);
+        if (baseEl) baseEl.textContent = `${item.baseShares}주`;
+        if (finalEl) {
+          finalEl.innerHTML = item.extraShares > 0
+            ? `<span class="text-base font-extrabold text-emerald-700">${item.finalShares}주</span> <span class="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800">+${item.extraShares}주</span>`
+            : `<span class="text-base font-extrabold ${item.finalShares > 0 ? 'text-slate-900' : 'text-slate-400'}">${item.finalShares}주</span>`;
+        }
+        if (spentEl) {
+          spentEl.innerHTML = `<div class="font-bold num-font text-slate-900">${fmtUsd(spentItemUsd)}</div><div class="text-[11px] text-slate-500">${fmtKrw(spentItemKrw)}</div>`;
+        }
+        if (pctEl) {
+          pctEl.textContent = `${actualPct.toFixed(1)}%`;
+        }
+      });
+
+      const footTarget = document.getElementById('p1-foot-target');
+      const footShares = document.getElementById('p1-foot-shares');
+      const footSpent = document.getElementById('p1-foot-spent');
+      const totalShares = plan.items.reduce((s, i) => s + i.finalShares, 0);
+      if (footTarget) footTarget.textContent = fmtUsd(plan.totalUsd);
+      if (footShares) footShares.textContent = `총 ${totalShares}주`;
+      if (footSpent) {
+        footSpent.innerHTML = `<div class="font-extrabold num-font text-blue-950">${fmtUsd(plan.spentUsd)}</div><div class="text-[11px] text-blue-700">${fmtKrw(plan.spentUsd * plan.rate)}</div>`;
+      }
+    }
+
+    function renderPage1(skipInputSync = false) {
+      const p = getActiveProfileData();
+      const inputEl = document.getElementById('invest-krw-input');
+      if (inputEl && !skipInputSync && document.activeElement !== inputEl) {
+        inputEl.value = p.investKrw ?? 0;
+      }
+
+      const evenToggle = document.getElementById('p1-even-spread-toggle');
+      if (evenToggle) evenToggle.checked = state.evenSpreadMode !== false;
+
+      const plan = calculatePage1Allocation();
+      updatePage1SummaryCards(plan);
+
+      const tbody = document.getElementById('p1-table-body');
+      if (!tbody) return;
+
+      const totalShares = plan.items.reduce((s, i) => s + i.finalShares, 0);
+
+      let html = plan.items.map(item => {
+        const badgeClass = item.group === 'safe'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : (item.category === '공격 ETF' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200');
+        const spentItemUsd = item.finalShares * item.price;
+        const spentItemKrw = spentItemUsd * plan.rate;
+        const actualPct = plan.spentUsd > 0 ? (spentItemUsd / plan.spentUsd) * 100 : 0;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 text-[10px] font-bold rounded-md border ${badgeClass}">${item.category}</span>
+                <span class="font-extrabold text-slate-900 num-font">${item.ticker}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${item.name}</div>
+            </td>
+            <td class="py-3 px-3 text-right font-bold num-font text-slate-700">${item.targetWeight}%</td>
+            <td id="p1-target-${item.ticker}" class="py-3 px-3 text-right num-font text-slate-600">${fmtUsd(item.targetUsd)}</td>
+            <td class="py-3 px-3 text-right bg-blue-50/30">
+              <div class="inline-flex items-center justify-end gap-1">
+                <span class="text-xs text-slate-400">$</span>
+                <input type="number" step="0.01" min="0.01" value="${item.price}"
+                  class="w-20 text-right font-bold num-font text-slate-900 bg-white border border-blue-300 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                  oninput="handleStockPriceChange('${item.ticker}', this.value, 1)" />
+              </div>
+            </td>
+            <td id="p1-base-${item.ticker}" class="py-3 px-3 text-center num-font text-slate-500">${item.baseShares}주</td>
+            <td id="p1-final-${item.ticker}" class="py-3 px-3 text-center bg-emerald-50/40 num-font">
+              ${item.extraShares > 0
+                ? `<span class="text-base font-extrabold text-emerald-700">${item.finalShares}주</span> <span class="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800">+${item.extraShares}주</span>`
+                : `<span class="text-base font-extrabold ${item.finalShares > 0 ? 'text-slate-900' : 'text-slate-400'}">${item.finalShares}주</span>`
+              }
+            </td>
+            <td id="p1-spent-${item.ticker}" class="py-3 px-3 text-right">
+              <div class="font-bold num-font text-slate-900">${fmtUsd(spentItemUsd)}</div>
+              <div class="text-[11px] text-slate-500">${fmtKrw(spentItemKrw)}</div>
+            </td>
+            <td id="p1-actpct-${item.ticker}" class="py-3 px-4 text-right font-semibold num-font text-slate-700">${actualPct.toFixed(1)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      html += `
+        <tr class="bg-slate-100/90 font-bold border-t-2 border-slate-300">
+          <td class="py-3.5 px-4 text-slate-900">합계 (7종목 전체)</td>
+          <td class="py-3.5 px-3 text-right num-font text-slate-900">100%</td>
+          <td id="p1-foot-target" class="py-3.5 px-3 text-right num-font text-slate-800">${fmtUsd(plan.totalUsd)}</td>
+          <td class="py-3.5 px-3 text-right text-xs text-slate-500">-</td>
+          <td class="py-3.5 px-3 text-center text-xs text-slate-500">-</td>
+          <td id="p1-foot-shares" class="py-3.5 px-3 text-center num-font text-emerald-800">총 ${totalShares}주</td>
+          <td id="p1-foot-spent" class="py-3.5 px-3 text-right">
+            <div class="font-extrabold num-font text-blue-950">${fmtUsd(plan.spentUsd)}</div>
+            <div class="text-[11px] text-blue-700">${fmtKrw(plan.spentUsd * plan.rate)}</div>
+          </td>
+          <td class="py-3.5 px-4 text-right num-font text-slate-900">100.0%</td>
+        </tr>
+      `;
+
+      tbody.innerHTML = html;
+    }
+
+    function applyPlannedBuyToHoldings() {
+      if (!lastP1Plan || lastP1Plan.length === 0) calculatePage1Allocation();
+      const p = getActiveProfileData();
+      let addedAny = false;
+
+      lastP1Plan.forEach(item => {
+        if (item.finalShares > 0) {
+          addedAny = true;
+          const pos = p.positions[item.ticker] || { qty: 0, avgPrice: item.price };
+          const oldQty = Number(pos.qty) || 0;
+          const oldAvg = Number(pos.avgPrice) || item.price;
+          const newQty = oldQty + item.finalShares;
+          const newAvg = newQty > 0
+            ? ((oldQty * oldAvg) + (item.finalShares * item.price)) / newQty
+            : item.price;
+
+          p.positions[item.ticker] = {
+            qty: newQty,
+            avgPrice: Math.round(newAvg * 100) / 100
+          };
+        }
+      });
+
+      if (!addedAny) {
+        showToast('⚠️ 이번 예산으로 매수할 수 있는 수량이 0주입니다. 투자 원화를 늘려보세요.');
+        return;
+      }
+
+      saveState();
+      renderAll();
+      showToast('✅ 이번 매수 주수와 평단가가 2페이지 보유자산에 합산되었습니다!');
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 2: 보유자산 입력 & 리밸런싱 진단
+    // -------------------------------------------------------------------------
+    function handlePositionChange(ticker, field, val) {
+      const p = getActiveProfileData();
+      if (!p.positions[ticker]) p.positions[ticker] = { qty: 0, avgPrice: 0 };
+      const num = parseFloat(val);
+      p.positions[ticker][field] = (!isNaN(num) && num >= 0) ? num : 0;
+      saveState();
+      updatePage2CalculatedCells();
+      renderPage3();
+    }
+
+    function clearHoldings() {
+      const p = getActiveProfileData();
+      state.stocks.forEach(s => {
+        p.positions[s.ticker] = { qty: 0, avgPrice: 0 };
+      });
+      saveState();
+      renderAll();
+      showToast('보유 수량이 0으로 초기화되었습니다.');
+    }
+
+    function loadSampleHoldings() {
+      const sample = SAMPLE_HOLDINGS[state.activeProfile];
+      if (sample) {
+        state.profiles[state.activeProfile] = JSON.parse(JSON.stringify(sample));
+        saveState();
+        renderAll();
+        showToast('예시 포트폴리오 데이터를 불러왔습니다.');
+      }
+    }
+
+    function computePortfolioMetrics() {
+      const p = getActiveProfileData();
+      const rate = getRate();
+
+      let totalCostUsd = 0;
+      let totalEvalUsd = 0;
+      let safeEvalUsd = 0;
+      let attackEvalUsd = 0;
+
+      const rows = state.stocks.map(s => {
+        const pos = p.positions[s.ticker] || { qty: 0, avgPrice: 0 };
+        const qty = Number(pos.qty) || 0;
+        const avgPrice = Number(pos.avgPrice) || 0;
+        const curPrice = Number(s.currentPrice) || 0;
+
+        const costUsd = qty * avgPrice;
+        const evalUsd = qty * curPrice;
+        const plUsd = evalUsd - costUsd;
+        const plPct = costUsd > 0 ? (plUsd / costUsd) * 100 : 0;
+
+        totalCostUsd += costUsd;
+        totalEvalUsd += evalUsd;
+        if (s.group === 'safe') safeEvalUsd += evalUsd;
+        else attackEvalUsd += evalUsd;
+
+        return {
+          ...s,
+          qty,
+          avgPrice,
+          curPrice,
+          costUsd,
+          evalUsd,
+          plUsd,
+          plPct
+        };
+      });
+
+      rows.forEach(r => {
+        r.currentWeight = totalEvalUsd > 0 ? (r.evalUsd / totalEvalUsd) * 100 : 0;
+        r.targetEvalUsd = totalEvalUsd * (r.targetWeight / 100);
+        r.diffUsd = r.targetEvalUsd - r.evalUsd;
+        r.diffShares = r.curPrice > 0 ? Math.round(r.diffUsd / r.curPrice) : 0;
+      });
+
+      return {
+        rate,
+        totalCostUsd,
+        totalEvalUsd,
+        totalPlUsd: totalEvalUsd - totalCostUsd,
+        totalPlPct: totalCostUsd > 0 ? ((totalEvalUsd - totalCostUsd) / totalCostUsd) * 100 : 0,
+        safePct: totalEvalUsd > 0 ? (safeEvalUsd / totalEvalUsd) * 100 : 0,
+        attackPct: totalEvalUsd > 0 ? (attackEvalUsd / totalEvalUsd) * 100 : 0,
+        rows
+      };
+    }
+
+    function updatePage2SummaryAndAdvice(metrics) {
+      const { rate, totalCostUsd, totalEvalUsd, totalPlUsd, totalPlPct, safePct, attackPct, rows } = metrics;
+
+      const elCostUsd = document.getElementById('p2-total-cost-usd');
+      const elCostKrw = document.getElementById('p2-total-cost-krw');
+      const elEvalUsd = document.getElementById('p2-total-eval-usd');
+      const elEvalKrw = document.getElementById('p2-total-eval-krw');
+      const elPlUsd = document.getElementById('p2-total-pl-usd');
+      const elPlKrw = document.getElementById('p2-total-pl-krw');
+      const elRatio = document.getElementById('p2-ratio-text');
+      const elSafeBar = document.getElementById('p2-safe-bar');
+      const elAttackBar = document.getElementById('p2-attack-bar');
+
+      if (elCostUsd) elCostUsd.textContent = fmtUsd(totalCostUsd);
+      if (elCostKrw) elCostKrw.textContent = `약 ${fmtKrw(totalCostUsd * rate)}`;
+      if (elEvalUsd) elEvalUsd.textContent = fmtUsd(totalEvalUsd);
+      if (elEvalKrw) elEvalKrw.textContent = `약 ${fmtKrw(totalEvalUsd * rate)}`;
+
+      if (elPlUsd) {
+        elPlUsd.textContent = `${fmtSignedUsd(totalPlUsd)} (${totalPlPct >= 0 ? '+' : ''}${totalPlPct.toFixed(1)}%)`;
+        elPlUsd.className = `text-xl sm:text-2xl font-extrabold num-font mt-1 ${totalPlUsd >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      }
+      if (elPlKrw) elPlKrw.textContent = `약 ${fmtSignedKrw(totalPlUsd * rate)}`;
+
+      if (elRatio) elRatio.textContent = `${safePct.toFixed(1)}% : ${attackPct.toFixed(1)}%`;
+      if (elSafeBar) elSafeBar.style.width = `${totalEvalUsd > 0 ? safePct : 30}%`;
+      if (elAttackBar) elAttackBar.style.width = `${totalEvalUsd > 0 ? attackPct : 70}%`;
+
+      const adviceEl = document.getElementById('p2-rebalance-advice');
+      if (!adviceEl) return;
+
+      if (totalEvalUsd <= 0) {
+        adviceEl.innerHTML = `
+          <h3 class="text-base font-bold text-slate-900">💡 리밸런싱 진단 안내</h3>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1.5">
+            위 표에 현재 보유 중인 종목의 <strong>보유 수량</strong>과 <strong>평균 단가</strong>를 입력하시면, 목표 비율(안전 30% : 공격 70%) 대비 부족한 종목과 우선 적립 순서를 자동으로 계산해 드립니다.
+          </p>
+        `;
+        return;
+      }
+
+      const underweights = [...rows].filter(r => r.diffUsd > 10).sort((a, b) => b.diffUsd - a.diffUsd);
+      const overweights = [...rows].filter(r => r.diffUsd < -10).sort((a, b) => a.diffUsd - b.diffUsd);
+      const safeDiff = safePct - 30;
+
+      let ratioComment = '';
+      if (Math.abs(safeDiff) <= 2) {
+        ratioComment = `현재 <strong>안전(${safePct.toFixed(1)}%) : 공격(${attackPct.toFixed(1)}%)</strong> 비율이 목표(30% : 70%) 범위 안에서 아주 이상적으로 유지되고 있습니다.`;
+      } else if (safeDiff < -2) {
+        ratioComment = `공격 자산 상승으로 안전 자산 비중이 목표보다 <strong>${Math.abs(safeDiff).toFixed(1)}%p 부족</strong>합니다. 이번 달 신규 적립금이나 배당금은 <strong>SGOV · SCHD</strong>에 우선 배분해 방어력을 보강하세요.`;
+      } else {
+        ratioComment = `안전 자산 비중이 목표보다 <strong>${safeDiff.toFixed(1)}%p 높습니다</strong>. 신규 적립금은 비중이 부족한 공격 자산(<strong>VOO 및 테마 개별주</strong>) 위주로 매수하시면 자연스럽게 균형이 맞춰집니다.`;
+      }
+
+      const buyListHtml = underweights.length > 0
+        ? underweights.slice(0, 3).map(r => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-bold text-xs border border-blue-200">${r.ticker} +${fmtUsd(r.diffUsd)} (약 ${Math.max(1, r.diffShares)}주 부족)</span>`).join(' ')
+        : `<span class="text-xs text-slate-500">큰 폭으로 부족한 종목이 없습니다.</span>`;
+
+      const trimListHtml = overweights.length > 0
+        ? overweights.slice(0, 3).map(r => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-900 font-bold text-xs border border-amber-200">${r.ticker} ${fmtUsd(r.diffUsd)} (목표 대비 +${(r.currentWeight - r.targetWeight).toFixed(1)}%p 초과)</span>`).join(' ')
+        : `<span class="text-xs text-slate-500">목표 비중을 크게 초과한 종목이 없습니다.</span>`;
+
+      adviceEl.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">🧭 펀드매니저의 리밸런싱 실행 처방</h3>
+            <span class="text-xs font-semibold text-slate-500">무매도 적립식 리밸런싱 권장</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${ratioComment}</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+              <p class="text-xs font-bold text-blue-900 mb-2">① 신규 적립금 &amp; 배당금 우선 매수 대상 (비중 부족)</p>
+              <div class="flex flex-wrap gap-1.5">${buyListHtml}</div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+              <p class="text-xs font-bold text-amber-900 mb-2">② 연말 250만 원 비과세 익절 후보 (비중 초과)</p>
+              <div class="flex flex-wrap gap-1.5">${trimListHtml}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updatePage2CalculatedCells() {
+      const metrics = computePortfolioMetrics();
+      updatePage2SummaryAndAdvice(metrics);
+
+      metrics.rows.forEach(r => {
+        const evalEl = document.getElementById(`p2-eval-${r.ticker}`);
+        const plEl = document.getElementById(`p2-pl-${r.ticker}`);
+        const wtEl = document.getElementById(`p2-wt-${r.ticker}`);
+        const rebEl = document.getElementById(`p2-reb-${r.ticker}`);
+
+        if (evalEl) {
+          evalEl.innerHTML = `<div class="font-bold num-font text-slate-900">${fmtUsd(r.evalUsd)}</div><div class="text-[11px] text-slate-500">${fmtKrw(r.evalUsd * metrics.rate)}</div>`;
+        }
+        if (plEl) {
+          const color = r.plUsd > 0 ? 'text-emerald-600' : (r.plUsd < 0 ? 'text-rose-600' : 'text-slate-500');
+          plEl.innerHTML = `<div class="font-bold num-font ${color}">${fmtSignedUsd(r.plUsd)}</div><div class="text-[11px] font-semibold ${color}">${r.plPct >= 0 ? '+' : ''}${r.plPct.toFixed(1)}%</div>`;
+        }
+        if (wtEl) {
+          const wtDiff = r.currentWeight - r.targetWeight;
+          const wtColor = Math.abs(wtDiff) <= 1.5 ? 'text-slate-700' : (wtDiff > 0 ? 'text-amber-700 font-bold' : 'text-blue-700 font-bold');
+          wtEl.innerHTML = `<div class="num-font ${wtColor}">${r.currentWeight.toFixed(1)}%</div><div class="text-[10px] text-slate-400">목표 ${r.targetWeight}%</div>`;
+        }
+        if (rebEl) {
+          if (metrics.totalEvalUsd <= 0 || Math.abs(r.diffUsd) < 15) {
+            rebEl.innerHTML = `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-500">균형 적정</span>`;
+          } else if (r.diffUsd > 0) {
+            rebEl.innerHTML = `<div class="font-bold num-font text-blue-700">+${fmtUsd(r.diffUsd)}</div><div class="text-[11px] text-blue-600">약 ${Math.max(1, r.diffShares)}주 추가 매수</div>`;
+          } else {
+            rebEl.innerHTML = `<div class="font-bold num-font text-amber-700">${fmtUsd(r.diffUsd)}</div><div class="text-[11px] text-amber-600">약 ${Math.max(1, Math.abs(r.diffShares))}주 비중 초과</div>`;
+          }
+        }
+      });
+    }
+
+    function renderPage2() {
+      const metrics = computePortfolioMetrics();
+      updatePage2SummaryAndAdvice(metrics);
+
+      const tbody = document.getElementById('p2-table-body');
+      if (!tbody) return;
+
+      tbody.innerHTML = metrics.rows.map(r => {
+        const badgeClass = r.group === 'safe'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-blue-50 text-blue-700 border-blue-200';
+        const plColor = r.plUsd > 0 ? 'text-emerald-600' : (r.plUsd < 0 ? 'text-rose-600' : 'text-slate-500');
+        const wtDiff = r.currentWeight - r.targetWeight;
+        const wtColor = Math.abs(wtDiff) <= 1.5 ? 'text-slate-700' : (wtDiff > 0 ? 'text-amber-700 font-bold' : 'text-blue-700 font-bold');
+
+        let rebHtml = `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-500">균형 적정</span>`;
+        if (metrics.totalEvalUsd > 0 && Math.abs(r.diffUsd) >= 15) {
+          if (r.diffUsd > 0) {
+            rebHtml = `<div class="font-bold num-font text-blue-700">+${fmtUsd(r.diffUsd)}</div><div class="text-[11px] text-blue-600">약 ${Math.max(1, r.diffShares)}주 추가 매수</div>`;
+          } else {
+            rebHtml = `<div class="font-bold num-font text-amber-700">${fmtUsd(r.diffUsd)}</div><div class="text-[11px] text-amber-600">약 ${Math.max(1, Math.abs(r.diffShares))}주 비중 초과</div>`;
+          }
+        }
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${badgeClass}">${r.targetWeight}%</span>
+                <span class="font-extrabold text-slate-900 num-font">${r.ticker}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${r.name}</div>
+            </td>
+            <td class="py-3 px-2.5 text-right bg-blue-50/30">
+              <input type="number" step="0.0001" min="0" value="${r.qty}"
+                class="w-20 text-right font-bold num-font text-slate-900 bg-white border border-blue-300 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                oninput="handlePositionChange('${r.ticker}', 'qty', this.value)" />
+            </td>
+            <td class="py-3 px-2.5 text-right bg-blue-50/30">
+              <input type="number" step="0.01" min="0" value="${r.avgPrice}"
+                class="w-22 text-right font-bold num-font text-slate-900 bg-white border border-blue-300 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                oninput="handlePositionChange('${r.ticker}', 'avgPrice', this.value)" />
+            </td>
+            <td class="py-3 px-2.5 text-right bg-blue-50/30">
+              <input type="number" step="0.01" min="0.01" value="${r.curPrice}"
+                class="w-22 text-right font-bold num-font text-slate-900 bg-white border border-blue-300 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                oninput="handleStockPriceChange('${r.ticker}', this.value, 2)" />
+            </td>
+            <td id="p2-eval-${r.ticker}" class="py-3 px-3 text-right">
+              <div class="font-bold num-font text-slate-900">${fmtUsd(r.evalUsd)}</div>
+              <div class="text-[11px] text-slate-500">${fmtKrw(r.evalUsd * metrics.rate)}</div>
+            </td>
+            <td id="p2-pl-${r.ticker}" class="py-3 px-3 text-right">
+              <div class="font-bold num-font ${plColor}">${fmtSignedUsd(r.plUsd)}</div>
+              <div class="text-[11px] font-semibold ${plColor}">${r.plPct >= 0 ? '+' : ''}${r.plPct.toFixed(1)}%</div>
+            </td>
+            <td id="p2-wt-${r.ticker}" class="py-3 px-3 text-center">
+              <div class="num-font ${wtColor}">${r.currentWeight.toFixed(1)}%</div>
+              <div class="text-[10px] text-slate-400">목표 ${r.targetWeight}%</div>
+            </td>
+            <td id="p2-reb-${r.ticker}" class="py-3 px-4 text-right bg-amber-50/30">
+              ${rebHtml}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 3: 연말 250만 원 양도세 절세 매도·재매수 계산기
+    // -------------------------------------------------------------------------
+    function handleTaxOptionChange() {
+      const p = getActiveProfileData();
+      const limitEl = document.getElementById('p3-tax-limit');
+      const realizedEl = document.getElementById('p3-already-realized');
+      const harvestEl = document.getElementById('p3-loss-harvest-toggle');
+
+      if (limitEl) p.taxLimitKrw = Math.max(0, parseFloat(limitEl.value) || 0);
+      if (realizedEl) p.alreadyRealizedKrw = parseFloat(realizedEl.value) || 0;
+      if (harvestEl) p.useLossHarvesting = harvestEl.checked;
+
+      saveState();
+      renderPage3(true);
+    }
+
+    function renderPage3(skipInputSync = false) {
+      const p = getActiveProfileData();
+      const rate = getRate();
+
+      const limitEl = document.getElementById('p3-tax-limit');
+      const realizedEl = document.getElementById('p3-already-realized');
+      const harvestEl = document.getElementById('p3-loss-harvest-toggle');
+
+      const taxLimitKrw = p.taxLimitKrw ?? 2500000;
+      const alreadyRealizedKrw = p.alreadyRealizedKrw ?? 0;
+      const useLossHarvesting = p.useLossHarvesting !== false;
+
+      if (!skipInputSync) {
+        if (limitEl && document.activeElement !== limitEl) limitEl.value = taxLimitKrw;
+        if (realizedEl && document.activeElement !== realizedEl) realizedEl.value = alreadyRealizedKrw;
+        if (harvestEl) harvestEl.checked = useLossHarvesting;
+      }
+
+      const items = state.stocks.map(s => {
+        const pos = p.positions[s.ticker] || { qty: 0, avgPrice: 0 };
+        const qty = Number(pos.qty) || 0;
+        const avgPrice = Number(pos.avgPrice) || 0;
+        const curPrice = Number(s.currentPrice) || 0;
+        const gainPerShareUsd = curPrice - avgPrice;
+        const gainPerShareKrw = gainPerShareUsd * rate;
+        const gainPct = avgPrice > 0 ? (gainPerShareUsd / avgPrice) * 100 : 0;
+
+        return {
+          ...s,
+          qty,
+          avgPrice,
+          curPrice,
+          gainPerShareUsd,
+          gainPerShareKrw,
+          gainPct,
+          sellQty: 0,
+          realizedKrw: 0,
+          newAvgPrice: avgPrice
+        };
+      });
+
+      let harvestedLossKrw = 0;
+      if (useLossHarvesting) {
+        items.forEach(it => {
+          if (it.qty >= 1 && it.gainPerShareKrw < -100) {
+            const sellWhole = Math.floor(it.qty);
+            if (sellWhole >= 1) {
+              it.sellQty = sellWhole;
+              it.realizedKrw = sellWhole * it.gainPerShareKrw;
+              harvestedLossKrw += Math.abs(it.realizedKrw);
+            }
+          }
+        });
+      }
+
+      const baseRemainingKrw = Math.max(0, taxLimitKrw - alreadyRealizedKrw);
+      let budgetKrw = baseRemainingKrw + harvestedLossKrw;
+
+      const gainers = items
+        .filter(it => it.qty >= 1 && it.gainPerShareKrw > 0)
+        .sort((a, b) => b.gainPct - a.gainPct);
+
+      gainers.forEach(it => {
+        if (budgetKrw <= 0) return;
+        const maxAffordableShares = Math.floor(budgetKrw / it.gainPerShareKrw);
+        const maxWholeShares = Math.floor(it.qty);
+        const sharesToSell = Math.min(maxWholeShares, maxAffordableShares);
+
+        if (sharesToSell >= 1) {
+          it.sellQty = sharesToSell;
+          it.realizedKrw = sharesToSell * it.gainPerShareKrw;
+          budgetKrw -= it.realizedKrw;
+        }
+      });
+
+      let totalRealizedGainKrw = 0;
+      let totalSellVolumeUsd = 0;
+
+      items.forEach(it => {
+        totalRealizedGainKrw += it.realizedKrw;
+        totalSellVolumeUsd += it.sellQty * it.curPrice;
+        if (it.sellQty > 0 && it.qty > 0) {
+          const keptQty = Math.max(0, it.qty - it.sellQty);
+          it.newAvgPrice = ((keptQty * it.avgPrice) + (it.sellQty * it.curPrice)) / it.qty;
+        }
+      });
+
+      const netTaxableGainKrw = alreadyRealizedKrw + totalRealizedGainKrw;
+      const finalRemainingLimitKrw = Math.max(0, taxLimitKrw - Math.max(0, netTaxableGainKrw));
+      const grossSteppedUpGainKrw = items
+        .filter(it => it.realizedKrw > 0)
+        .reduce((sum, it) => sum + it.realizedKrw, 0);
+      const taxSavedKrw = grossSteppedUpGainKrw * 0.22;
+
+      const elSumGain = document.getElementById('p3-summary-gain');
+      const elSumRem = document.getElementById('p3-summary-remaining');
+      const elSumSaved = document.getElementById('p3-summary-tax-saved');
+      const elSumVol = document.getElementById('p3-summary-sell-total');
+
+      if (elSumGain) elSumGain.textContent = fmtSignedKrw(totalRealizedGainKrw);
+      if (elSumRem) elSumRem.textContent = `잔여 공제 한도: ${fmtKrw(finalRemainingLimitKrw)}`;
+      if (elSumSaved) elSumSaved.textContent = `약 ${fmtKrw(taxSavedKrw)} 절감`;
+      if (elSumVol) elSumVol.textContent = `총 매도·재매수 규모: ${fmtUsd(totalSellVolumeUsd)}`;
+
+      const tbody = document.getElementById('p3-table-body');
+      if (!tbody) return;
+
+      tbody.innerHTML = items.map(it => {
+        const perShareColor = it.gainPerShareKrw > 0 ? 'text-emerald-600' : (it.gainPerShareKrw < 0 ? 'text-rose-600' : 'text-slate-500');
+        const hasAction = it.sellQty > 0;
+
+        return `
+          <tr class="${hasAction ? 'bg-indigo-50/20' : ''} hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">
+              <div class="font-extrabold text-slate-900 num-font">${it.ticker}</div>
+              <div class="text-[11px] text-slate-500">${it.name}</div>
+            </td>
+            <td class="py-3 px-3 text-right num-font text-slate-700">${it.qty}주</td>
+            <td class="py-3 px-3 text-right num-font text-slate-600">
+              <span>${fmtUsd(it.avgPrice)}</span> → <strong class="text-slate-900">${fmtUsd(it.curPrice)}</strong>
+            </td>
+            <td class="py-3 px-3 text-right num-font font-semibold ${perShareColor}">
+              <div>${fmtSignedKrw(it.gainPerShareKrw)}</div>
+              <div class="text-[10px]">(${it.gainPct >= 0 ? '+' : ''}${it.gainPct.toFixed(1)}%)</div>
+            </td>
+            <td class="py-3 px-3 text-center bg-rose-50/40">
+              ${hasAction
+                ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-extrabold num-font text-xs">매도 ${it.sellQty}주</span>`
+                : `<span class="text-xs text-slate-400">유지 (0주)</span>`
+              }
+            </td>
+            <td class="py-3 px-3 text-right num-font font-bold ${it.realizedKrw > 0 ? 'text-emerald-700' : (it.realizedKrw < 0 ? 'text-rose-600' : 'text-slate-400')}">
+              ${it.realizedKrw !== 0 ? fmtSignedKrw(it.realizedKrw) : '0원'}
+            </td>
+            <td class="py-3 px-3 text-center bg-emerald-50/40">
+              ${hasAction
+                ? `<span class="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold num-font text-xs">재매수 ${it.sellQty}주</span>`
+                : `<span class="text-xs text-slate-400">-</span>`
+              }
+            </td>
+            <td class="py-3 px-4 text-right num-font">
+              ${hasAction
+                ? `<span class="text-xs text-slate-400 line-through mr-1">${fmtUsd(it.avgPrice)}</span><strong class="text-indigo-700">${fmtUsd(it.newAvgPrice)}</strong>`
+                : `<span class="text-slate-600">${fmtUsd(it.avgPrice)}</span>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      renderPage1();
+      renderPage2();
+      renderPage3();
+    }
+
+    // -------------------------------------------------------------------------
+    // 토스트 & 모달 (백업 내보내기 / 불러오기 / 전체 초기화 / 앱 설치 가이드)
+    // -------------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const content = document.getElementById('toast-content');
+      if (!box || !content) return;
+      content.textContent = msg;
+      box.classList.remove('translate-y-20', 'opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+
+    function exportDataJson() {
+      const jsonStr = JSON.stringify(state);
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = jsonStr;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(jsonStr).catch(() => {});
+        }
+        showToast('💾 현재 부부 계좌 설정이 클립보드에 복사되었습니다!');
+      } catch (e) {
+        openImportModal(jsonStr);
+      }
+    }
+
+    function openImportModal(prefillText = '') {
+      const modal = document.getElementById('custom-modal');
+      const title = document.getElementById('modal-title');
+      const desc = document.getElementById('modal-desc');
+      const ta = document.getElementById('modal-textarea');
+      const btn = document.getElementById('modal-confirm-btn');
+
+      title.textContent = '📂 백업 데이터 불러오기';
+      desc.textContent = '이전에 복사해 둔 설정 백업 텍스트(JSON)를 아래에 붙여넣고 확인을 누르세요.';
+      ta.classList.remove('hidden');
+      ta.value = prefillText;
+      btn.textContent = '불러오기 적용';
+      btn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-blue-600 text-white hover:bg-blue-700 cursor-pointer';
+
+      btn.onclick = () => {
+        try {
+          const parsed = JSON.parse(ta.value.trim());
+          if (parsed && parsed.profiles && parsed.stocks) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            state = loadState();
+            applySamsungRateImmediately();
+            switchProfile(state.activeProfile || 'husband');
+            switchTab(state.activeTab || 1);
+            closeModal();
+            showToast('✅ 백업 데이터를 성공적으로 복원했습니다!');
+          } else {
+            showToast('⚠️ 올바른 백업 데이터 형식이 아닙니다.');
+          }
+        } catch (e) {
+          showToast('⚠️ 백업 텍스트를 읽을 수 없습니다. 전체 텍스트를 붙여넣어 주세요.');
+        }
+      };
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openResetModal() {
+      const modal = document.getElementById('custom-modal');
+      const title = document.getElementById('modal-title');
+      const desc = document.getElementById('modal-desc');
+      const ta = document.getElementById('modal-textarea');
+      const btn = document.getElementById('modal-confirm-btn');
+
+      title.textContent = '↺ 전체 데이터 초기화';
+      desc.textContent = '남편과 아내 계좌의 모든 입력 내역을 초기 기본값으로 되돌리시겠습니까?';
+      ta.classList.add('hidden');
+      btn.textContent = '초기화 실행';
+      btn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-rose-600 text-white hover:bg-rose-700 cursor-pointer';
+
+      btn.onclick = () => {
+        localStorage.removeItem(STORAGE_KEY);
+        state = createDefaultState();
+        saveState();
+        applySamsungRateImmediately();
+        switchProfile('husband');
+        switchTab(1);
+        closeModal();
+        showToast('↺ 모든 설정이 초기 상태로 복원되었습니다.');
+      };
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('custom-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 스마트폰 홈 화면 웹앱(PWA) 아이콘·매니페스트 및 설치 안내 모달
+    // -------------------------------------------------------------------------
+    function initPwaMetadata() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#0d192b"/>
+          <circle cx="256" cy="256" r="168" fill="none" stroke="#1e3a5f" stroke-width="36"/>
+          <path d="M256 88 A168 168 0 1 1 102 324" fill="none" stroke="#3b82f6" stroke-width="38" stroke-linecap="round"/>
+          <path d="M102 324 A168 168 0 0 1 256 88" fill="none" stroke="#10b981" stroke-width="38" stroke-linecap="round"/>
+          <text x="256" y="244" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="56" font-weight="800">30:70</text>
+          <text x="256" y="302" text-anchor="middle" fill="#93c5fd" font-family="sans-serif" font-size="34" font-weight="700">부부 미국주식</text>
+        </svg>`;
+        const iconBlob = new Blob([iconSvg], { type: 'image/svg+xml' });
+        const iconUrl = URL.createObjectURL(iconBlob);
+
+        const iconLink = document.getElementById('app-icon-link');
+        const appleLink = document.getElementById('apple-touch-icon-link');
+        if (iconLink) iconLink.href = iconUrl;
+        if (appleLink) appleLink.href = iconUrl;
+
+        const manifestObj = {
+          name: '부부 미국주식 자산관리 & 리밸런싱 계산기',
+          short_name: '부부 미국주식',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0d192b',
+          theme_color: '#0d192b',
+          icons: [
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+      } catch (e) {
+        // Blob URL 미지원 환경 무시
+      }
+    }
+
+    function openAppInstallModal() {
+      const modal = document.getElementById('app-install-modal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    function closeAppInstallModal() {
+      const modal = document.getElementById('app-install-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function copyCurrentPageUrl() {
+      const urlText = window.location.href;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = urlText;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(urlText).catch(() => {});
+        }
+        showToast('🔗 현재 페이지 주소가 복사되었습니다! 카카오톡에 붙여넣어 공유하세요.');
+      } catch (e) {
+        showToast('상단 브라우저 주소창의 링크를 복사해 주세요.');
+      }
+    }
+
+    // 페이지 로드 즉시 초기화 및 계산 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      initPwaMetadata();
+      applySamsungRateImmediately();
+      const labelText = state.activeProfile === 'wife' ? '아내 계좌' : '남편 계좌';
+      const labelColor = state.activeProfile === 'wife' ? 'text-rose-600' : 'text-blue-600';
+      document.querySelectorAll('.profile-name-text').forEach(el => {
+        el.textContent = labelText;
+        el.className = `profile-name-text ${labelColor}`;
+      });
+      const hBtn = document.getElementById('profile-btn-husband');
+      const wBtn = document.getElementById('profile-btn-wife');
+      if (hBtn && wBtn && state.activeProfile === 'wife') {
+        wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-rose-600 text-white shadow-sm cursor-pointer';
+        hBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white cursor-pointer';
+      }
+      switchTab(state.activeTab || 1);
+    });
+  </script>
+</body>
+</html>
