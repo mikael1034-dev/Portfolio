@@ -129,7 +129,7 @@
                 <option value="0">매매기준율 (0%)</option>
                 <option value="direct">직접 수정됨</option>
               </select>
-              <input id="global-exchange-rate" type="number" step="0.01" min="500" max="3000" value="1315.33"
+              <input id="global-exchange-rate" type="number" inputmode="decimal" step="0.01" min="500" max="3000" value="1315.33"
                 class="w-24 bg-navy-950 text-white text-right text-sm font-bold num-font rounded-lg px-2.5 py-1 border border-blue-500/60 focus:outline-none focus:border-blue-400"
                 oninput="handleExchangeRateChange(this.value)" />
               <span class="text-xs text-slate-300">원/$</span>
@@ -184,7 +184,7 @@
     </nav>
 
     <!-- ===================================================================== -->
-    <!-- PAGE 1: 원화 적립 매수 계산기 (목표 비율 준수 + 잔돈 최대한 주식 매수) -->
+    <!-- PAGE 1: 원화 적립 매수 계산기 (목표 비율 준수 + 고루 1주씩 + 잔돈 소진) -->
     <!-- ===================================================================== -->
     <section id="page-1" class="space-y-6">
       <!-- 입력 컨트롤 카드 -->
@@ -203,7 +203,7 @@
               </div>
             </div>
             <div class="relative">
-              <input id="invest-krw-input" type="number" step="10000" min="0" value="700000"
+              <input id="invest-krw-input" type="number" inputmode="numeric" step="10000" min="0" value="700000"
                 class="w-full text-xl sm:text-2xl font-extrabold num-font text-slate-900 bg-slate-50 border-2 border-slate-200 rounded-xl px-4 py-3 pr-12 focus:outline-none focus:border-blue-600 focus:bg-white transition"
                 oninput="handleInvestKrwChange(this.value)" />
               <span class="absolute right-4 top-1/2 -translate-y-1/2 text-base font-bold text-slate-500">원</span>
@@ -234,8 +234,8 @@
         <div class="mt-4 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="space-y-0.5 text-xs text-slate-600">
             <div>
-              <span class="font-bold text-slate-800">🎯 목표 비율(50:20:10:5:5:5:5) 우선 매수 &amp; 잔돈 소진 엔진:</span>
-              정한 비율과의 오차를 최소화하면서 남는 달러를 최대한 주식으로 매수합니다.
+              <span class="font-bold text-slate-800">🎯 3단계 하이브리드 매수 엔진 (비율 맞춤 + 고루 1주씩 + 잔돈 소진):</span>
+              ① 비율대로 기본 주수를 먼저 배정한 뒤, ② 남은 금액으로 0주 종목을 최대한 고루 1주씩 담고, ③ 잔여 달러는 비율 오차가 가장 줄어드는 종목으로 끝까지 소진합니다.
             </div>
             <div class="text-[11px] text-slate-500">
               ※ <strong>온주+소수점 모드</strong>를 선택하시면 삼성증권 소수점 매수를 결합해 잔돈 0원으로 100.0% 정확한 비율 매수가 가능합니다.
@@ -253,6 +253,13 @@
                 ✨ 온주+소수점 (비율 100%)
               </button>
             </div>
+
+            <label id="p1-even-spread-wrap" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer select-none"
+              title="비율 기본 배정 후 남는 달러로 아직 0주인 종목들을 최대한 고루 1주씩 먼저 채웁니다.">
+              <input id="p1-even-spread-toggle" type="checkbox" checked class="w-3.5 h-3.5 text-emerald-600 rounded"
+                onchange="handleEvenSpreadToggle(this.checked)" />
+              <span class="text-[11px] font-bold text-slate-700">0주 종목 고루 1주씩</span>
+            </label>
 
             <label id="p1-core-reserve-wrap" class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer select-none"
               title="1회 예산이 SPYM 1주 가격보다 적을 때 50% 몫을 다른 종목에 쓰지 않고 다음 달 매수용으로 남겨둡니다.">
@@ -277,7 +284,7 @@
               종목별 매수 수량 배분표 (<span class="profile-name-text text-blue-600">남편 계좌</span>)
             </h2>
             <p id="p1-table-subtitle" class="text-xs text-slate-500 mt-0.5">
-              정한 비율(50:20:10:5:5:5:5)에 맞춰 온주를 배정하고, 남는 달러로 비중 균형을 유지하며 최대한 주식을 매수합니다.
+              ① 비율 기본 배정 후 ② 0주 종목을 최대한 고루 1주씩 담고 ③ 남은 달러는 원래 비율 맞춤 알고리즘으로 끝까지 소진합니다.
             </p>
           </div>
           <button type="button" onclick="applyPlannedBuyToHoldings()"
@@ -424,7 +431,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
           <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
             <label for="p3-tax-limit" class="text-xs font-bold text-slate-600 block">목표 비과세 차익 한도 (원)</label>
-            <input id="p3-tax-limit" type="number" step="100000" min="0" value="2500000"
+            <input id="p3-tax-limit" type="number" inputmode="numeric" step="100000" min="0" value="2500000"
               class="w-full mt-1.5 text-base sm:text-lg font-extrabold num-font text-slate-900 bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-600"
               oninput="handleTaxOptionChange()" />
             <p class="text-[11px] text-slate-500 mt-1">1인당 기본공제 연 250만 원</p>
@@ -432,7 +439,7 @@
 
           <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
             <label for="p3-already-realized" class="text-xs font-bold text-slate-600 block">올해 이미 확정한 양도손익 (원)</label>
-            <input id="p3-already-realized" type="number" step="100000" value="0"
+            <input id="p3-already-realized" type="number" inputmode="numeric" step="100000" value="0"
               class="w-full mt-1.5 text-base sm:text-lg font-extrabold num-font text-slate-900 bg-white border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-blue-600"
               oninput="handleTaxOptionChange()" />
             <p class="text-[11px] text-slate-500 mt-1">기실현 수익은 +, 손실은 - 입력</p>
@@ -616,7 +623,8 @@
   <!-- JAVASCRIPT 전체 계산 및 상태 관리 엔진 -->
   <!-- ===================================================================== -->
   <script>
-    const STORAGE_KEY = 'couple_us_stock_portfolio_v5';
+    const STORAGE_KEY = 'couple_us_stock_portfolio_v6';
+    const LEGACY_STORAGE_KEYS = ['couple_us_stock_portfolio_v5', 'couple_us_stock_portfolio_v4', 'couple_us_stock_portfolio_v3'];
     const BASE_KRW_USD = 1314.67; // 기준 매매기준율
     let memoryFallbackStorage = {};
 
@@ -635,6 +643,7 @@
         investKrw: 700000,
         buyMode: 'whole',
         reserveCoreCash: true,
+        evenSpreadZero: true,
         taxLimit: 2500000,
         alreadyRealized: 0,
         lossHarvest: true,
@@ -652,6 +661,7 @@
         investKrw: 700000,
         buyMode: 'whole',
         reserveCoreCash: true,
+        evenSpreadZero: true,
         taxLimit: 2500000,
         alreadyRealized: 0,
         lossHarvest: true,
@@ -697,6 +707,7 @@
         investKrw: 700000,
         buyMode: 'whole',
         reserveCoreCash: true,
+        evenSpreadZero: true,
         taxLimit: 2500000,
         alreadyRealized: 0,
         lossHarvest: true,
@@ -706,8 +717,8 @@
 
     function createDefaultState() {
       return {
-        activeTab: 1,
         activeProfile: 'husband',
+        activeTab: 1,
         exchangeRate: 1315.33,
         spreadMode: '0.0005',
         stocks: JSON.parse(JSON.stringify(DEFAULT_STOCKS)),
@@ -718,157 +729,157 @@
       };
     }
 
+    function normalizeState(raw) {
+      const base = createDefaultState();
+      if (!raw || typeof raw !== 'object') return base;
+
+      base.activeProfile = raw.activeProfile === 'wife' ? 'wife' : 'husband';
+      base.activeTab = [1, 2, 3].includes(Number(raw.activeTab)) ? Number(raw.activeTab) : 1;
+      base.exchangeRate = Number(raw.exchangeRate) > 100 ? Number(raw.exchangeRate) : 1315.33;
+      base.spreadMode = typeof raw.spreadMode === 'string' ? raw.spreadMode : '0.0005';
+
+      if (Array.isArray(raw.stocks)) {
+        base.stocks = DEFAULT_STOCKS.map(def => {
+          const found = raw.stocks.find(s => s && s.ticker === def.ticker);
+          return found && Number(found.currentPrice) > 0
+            ? { ...def, currentPrice: Number(found.currentPrice) }
+            : { ...def };
+        });
+      }
+
+      ['husband', 'wife'].forEach(role => {
+        const src = raw.profiles && raw.profiles[role];
+        if (src && typeof src === 'object') {
+          const dst = createDefaultProfile();
+          dst.investKrw = Math.max(0, Number(src.investKrw) || 0);
+          dst.buyMode = src.buyMode === 'fractional' ? 'fractional' : 'whole';
+          dst.reserveCoreCash = src.reserveCoreCash !== false;
+          dst.evenSpreadZero = src.evenSpreadZero !== false;
+          dst.taxLimit = Math.max(0, Number(src.taxLimit) || 2500000);
+          dst.alreadyRealized = Number(src.alreadyRealized) || 0;
+          dst.lossHarvest = src.lossHarvest !== false;
+
+          if (src.positions && typeof src.positions === 'object') {
+            DEFAULT_STOCKS.forEach(s => {
+              const pSrc = src.positions[s.ticker];
+              if (pSrc && typeof pSrc === 'object') {
+                dst.positions[s.ticker] = {
+                  qty: Math.max(0, Number(pSrc.qty) || 0),
+                  avgPrice: Math.max(0, Number(pSrc.avgPrice) || 0)
+                };
+              }
+            });
+          }
+          base.profiles[role] = dst;
+        }
+      });
+
+      return base;
+    }
+
     function loadState() {
-      const def = createDefaultState();
       try {
         const raw = safeGetStorage(STORAGE_KEY);
-        if (!raw) return def;
-        const parsed = JSON.parse(raw);
-        const merged = {
-          ...def,
-          ...parsed,
-          stocks: JSON.parse(JSON.stringify(DEFAULT_STOCKS)),
-          profiles: {
-            husband: { ...createDefaultProfile(), ...(parsed.profiles && parsed.profiles.husband ? parsed.profiles.husband : {}) },
-            wife: { ...createDefaultProfile(), ...(parsed.profiles && parsed.profiles.wife ? parsed.profiles.wife : {}) }
+        if (raw) return normalizeState(JSON.parse(raw));
+        for (let i = 0; i < LEGACY_STORAGE_KEYS.length; i++) {
+          const legacyRaw = safeGetStorage(LEGACY_STORAGE_KEYS[i]);
+          if (legacyRaw) {
+            const migrated = normalizeState(JSON.parse(legacyRaw));
+            safeSetStorage(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
           }
-        };
-
-        // 저장된 종목별 현재 주가 복원 (SPYM 고정)
-        if (Array.isArray(parsed.stocks)) {
-          parsed.stocks.forEach(savedStock => {
-            const target = merged.stocks.find(s => s.ticker === savedStock.ticker);
-            if (target && savedStock.currentPrice > 0) {
-              target.currentPrice = Number(savedStock.currentPrice);
-            }
-          });
         }
-
-        // 각 프로필 보유 포지션 안전 병합
-        ['husband', 'wife'].forEach(profKey => {
-          const basePos = createEmptyPositions();
-          const savedPos = merged.profiles[profKey].positions || {};
-          DEFAULT_STOCKS.forEach(s => {
-            if (savedPos[s.ticker]) {
-              basePos[s.ticker] = {
-                qty: Number(savedPos[s.ticker].qty) || 0,
-                avgPrice: Number(savedPos[s.ticker].avgPrice) || 0
-              };
-            }
-          });
-          merged.profiles[profKey].positions = basePos;
-        });
-
-        if (!merged.exchangeRate || isNaN(merged.exchangeRate) || merged.exchangeRate <= 0) {
-          merged.exchangeRate = 1315.33;
-        }
-        return merged;
       } catch (e) {
-        return def;
+        // 파싱 오류 시 기본 상태 반환
       }
+      return createDefaultState();
     }
 
     let state = loadState();
 
     function saveState() {
-      try {
-        safeSetStorage(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      safeSetStorage(STORAGE_KEY, JSON.stringify(state));
     }
 
     function getActiveProfileData() {
+      if (!state.profiles[state.activeProfile]) {
+        state.profiles[state.activeProfile] = createDefaultProfile();
+      }
       return state.profiles[state.activeProfile];
     }
 
     // -------------------------------------------------------------------------
-    // 포맷 유틸리티
+    // 숫자 포맷터 유틸리티
     // -------------------------------------------------------------------------
-    function fmtKrw(num) {
-      const val = Math.round(Number(num) || 0);
-      return val.toLocaleString('ko-KR') + '원';
-    }
-
     function fmtUsd(num) {
-      const val = Number(num) || 0;
-      return '$' + val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const n = Number(num) || 0;
+      return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
     function fmtSignedUsd(num) {
-      const val = Number(num) || 0;
-      const prefix = val > 0 ? '+' : (val < 0 ? '-' : '');
-      return prefix + '$' + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const n = Number(num) || 0;
+      const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+      return sign + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtKrw(num) {
+      const n = Math.round(Number(num) || 0);
+      return n.toLocaleString('ko-KR') + '원';
     }
 
     function fmtQty(num) {
-      const val = Number(num) || 0;
-      if (Math.abs(val - Math.round(val)) < 0.0001) {
-        return Math.round(val).toLocaleString('ko-KR');
+      const n = Number(num) || 0;
+      if (Math.abs(n - Math.round(n)) < 0.0001) {
+        return Math.round(n).toLocaleString('ko-KR');
       }
-      return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+      return n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
     }
 
     // -------------------------------------------------------------------------
-    // PWA 메타데이터 초기화 (오류 발생 시에도 앱 동작에 영향 없도록 격리)
+    // PWA 앱 아이콘 및 매니페스트 동적 초기화
     // -------------------------------------------------------------------------
     function initPwaMetadata() {
       try {
-        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-          <rect width="128" height="128" rx="28" fill="#0d192b"/>
-          <circle cx="64" cy="64" r="42" fill="none" stroke="#1e293b" stroke-width="14"/>
-          <path d="M64 22 A42 42 0 1 1 24.1 77.0" fill="none" stroke="#3b82f6" stroke-width="14" stroke-linecap="round"/>
-          <path d="M24.1 77.0 A42 42 0 0 1 64 22" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round"/>
-          <text x="64" y="69" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="22">30:70</text>
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+          <rect width="120" height="120" rx="28" fill="#0d192b"/>
+          <circle cx="60" cy="60" r="38" fill="none" stroke="#10b981" stroke-width="10" stroke-dasharray="72 168" transform="rotate(-90 60 60)"/>
+          <circle cx="60" cy="60" r="38" fill="none" stroke="#3b82f6" stroke-width="10" stroke-dasharray="168 72" stroke-dashoffset="-72" transform="rotate(-90 60 60)"/>
+          <text x="60" y="65" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800" font-size="22">30:70</text>
         </svg>`;
         const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
-        const iconEl = document.getElementById('app-icon-link');
-        const appleIconEl = document.getElementById('apple-touch-icon-link');
-        if (iconEl) iconEl.href = iconDataUrl;
-        if (appleIconEl) appleIconEl.href = iconDataUrl;
+
+        const iconLink = document.getElementById('app-icon-link');
+        const appleLink = document.getElementById('apple-touch-icon-link');
+        if (iconLink) iconLink.href = iconDataUrl;
+        if (appleLink) appleLink.href = iconDataUrl;
+
+        const manifestObj = {
+          name: '부부 미국주식 자산관리 & 리밸런싱 계산기',
+          short_name: '부부 미국주식',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0d192b',
+          theme_color: '#0d192b',
+          icons: [{ src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const manifestLink = document.getElementById('pwa-manifest-link');
+        if (manifestLink) {
+          manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+        }
       } catch (e) {}
     }
 
     // -------------------------------------------------------------------------
-    // 상단 공통 컨트롤: 탭 전환 / 부부 계좌 전환 / 환율 제어
+    // 상단 공통 컨트롤: 부부 계좌 전환 & 삼성증권 환율 제어
     // -------------------------------------------------------------------------
-    function switchTab(tabNum) {
-      state.activeTab = tabNum;
-      saveState();
-
-      [1, 2, 3].forEach(num => {
-        const sec = document.getElementById(`page-${num}`);
-        const btn = document.getElementById(`tab-btn-${num}`);
-        const mobBtn = document.getElementById(`mob-tab-${num}`);
-        const isActive = num === tabNum;
-
-        if (sec) {
-          if (isActive) sec.classList.remove('hidden');
-          else sec.classList.add('hidden');
-        }
-        if (btn) {
-          btn.className = isActive
-            ? 'tab-active flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-900 transition-all text-left cursor-pointer'
-            : 'tab-inactive flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer';
-        }
-        if (mobBtn) {
-          mobBtn.className = isActive
-            ? 'flex flex-col items-center justify-center gap-0.5 text-blue-600 font-extrabold transition cursor-pointer'
-            : 'flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium transition cursor-pointer';
-        }
-      });
-
-      if (tabNum === 1) renderPage1();
-      if (tabNum === 2) renderPage2();
-      if (tabNum === 3) renderPage3();
-    }
-
-    function switchProfile(profileKey) {
-      state.activeProfile = profileKey;
+    function switchProfile(role) {
+      state.activeProfile = role === 'wife' ? 'wife' : 'husband';
       saveState();
 
       const hBtn = document.getElementById('profile-btn-husband');
       const wBtn = document.getElementById('profile-btn-wife');
       if (hBtn && wBtn) {
-        if (profileKey === 'husband') {
+        if (state.activeProfile === 'husband') {
           hBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-blue-600 text-white shadow-sm cursor-pointer';
           wBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white cursor-pointer';
         } else {
@@ -877,8 +888,8 @@
         }
       }
 
-      const labelText = profileKey === 'wife' ? '아내 계좌' : '남편 계좌';
-      const labelColor = profileKey === 'wife' ? 'text-rose-600' : 'text-blue-600';
+      const labelText = state.activeProfile === 'husband' ? '남편 계좌' : '아내 계좌';
+      const labelColor = state.activeProfile === 'husband' ? 'text-blue-600' : 'text-rose-600';
       document.querySelectorAll('.profile-name-text').forEach(el => {
         el.textContent = labelText;
         el.className = `profile-name-text ${labelColor}`;
@@ -889,25 +900,25 @@
 
     function syncExchangeRateUi() {
       const rateInput = document.getElementById('global-exchange-rate');
-      const spreadSelect = document.getElementById('samsung-spread-select');
-      const statusText = document.getElementById('rate-status-text');
+      const spreadSel = document.getElementById('samsung-spread-select');
+      const statusEl = document.getElementById('rate-status-text');
 
       if (rateInput && document.activeElement !== rateInput) {
-        rateInput.value = Number(state.exchangeRate).toFixed(2);
+        rateInput.value = Number(state.exchangeRate || 1315.33).toFixed(2);
       }
-      if (spreadSelect) {
-        spreadSelect.value = state.spreadMode || '0.0005';
+      if (spreadSel) {
+        spreadSel.value = state.spreadMode || '0.0005';
       }
-      if (statusText) {
-        const rStr = Number(state.exchangeRate).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        if (state.spreadMode === 'direct') {
-          statusText.textContent = `사용자 직접 입력 환율(${rStr}원/$) 적용 중`;
-        } else if (state.spreadMode === '0') {
-          statusText.textContent = `매매기준율(${rStr}원/$) 적용 중`;
+      if (statusEl) {
+        const rateStr = Number(state.exchangeRate || 1315.33).toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (state.spreadMode === '0.0005') {
+          statusEl.textContent = `삼성증권 95% 우대 환율(${rateStr}원) 즉시 적용됨 · 필요시 바로 수정`;
         } else if (state.spreadMode === '0.0010') {
-          statusText.textContent = `삼성증권 90% 우대 환율(${rStr}원/$) 적용 중`;
+          statusEl.textContent = `삼성증권 90% 우대 환율(${rateStr}원) 즉시 적용됨`;
+        } else if (state.spreadMode === '0') {
+          statusEl.textContent = `매매기준율(${rateStr}원) 즉시 적용됨`;
         } else {
-          statusText.textContent = `삼성증권 95% 우대 환율(${rStr}원/$) 적용 중 · 필요시 바로 수정`;
+          statusEl.textContent = `직접 입력 환율(${rateStr}원) 즉시 적용됨`;
         }
       }
     }
@@ -917,14 +928,12 @@
       if (val !== 'direct') {
         const spread = parseFloat(val) || 0;
         state.exchangeRate = Number((BASE_KRW_USD * (1 + spread)).toFixed(2));
-        const rateInput = document.getElementById('global-exchange-rate');
-        if (rateInput) rateInput.value = state.exchangeRate.toFixed(2);
       }
       saveState();
       syncExchangeRateUi();
       renderPage1(true);
       renderPage2(true);
-      renderPage3();
+      renderPage3(true);
     }
 
     function handleExchangeRateChange(val) {
@@ -936,81 +945,132 @@
         syncExchangeRateUi();
         renderPage1(true);
         renderPage2(true);
-        renderPage3();
+        renderPage3(true);
       }
     }
 
-    function pasteSamsungRate() {
-      const rateInput = document.getElementById('global-exchange-rate');
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        navigator.clipboard.readText().then(text => {
-          const cleaned = parseFloat(String(text).replace(/[^0-9.]/g, ''));
+    async function pasteSamsungRate() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          const cleaned = parseFloat(String(text).replace(/,/g, '').replace(/[^0-9.]/g, ''));
           if (!isNaN(cleaned) && cleaned > 500 && cleaned < 3000) {
             state.exchangeRate = Number(cleaned.toFixed(2));
             state.spreadMode = 'direct';
-            if (rateInput) rateInput.value = state.exchangeRate.toFixed(2);
             saveState();
+            const rateInput = document.getElementById('global-exchange-rate');
+            if (rateInput) rateInput.value = state.exchangeRate.toFixed(2);
             syncExchangeRateUi();
-            renderAll();
-            showToast(`📋 클립보드 환율(${state.exchangeRate.toFixed(2)}원)을 적용했습니다.`);
-          } else {
-            if (rateInput) { rateInput.focus(); rateInput.select(); }
-            showToast('클립보드에 유효한 환율 숫자가 없어 입력칸을 선택했습니다.');
+            renderPage1(true);
+            renderPage2(true);
+            renderPage3(true);
+            showToast(`📋 클립보드 환율(${state.exchangeRate.toLocaleString('ko-KR')}원)을 반영했습니다!`);
+            return;
           }
-        }).catch(() => {
-          if (rateInput) { rateInput.focus(); rateInput.select(); }
-          showToast('환율 입력칸에 직접 붙여넣기(Ctrl+V) 해주세요.');
-        });
-      } else {
-        if (rateInput) { rateInput.focus(); rateInput.select(); }
-        showToast('환율 입력칸에 직접 붙여넣기 해주세요.');
+        }
+      } catch (e) {}
+      const rateInput = document.getElementById('global-exchange-rate');
+      if (rateInput) {
+        rateInput.focus();
+        rateInput.select();
       }
+      showToast('환율 입력칸을 선택했습니다. 복사한 숫자를 붙여넣기(Ctrl+V / 길게 눌러 붙여넣기) 해주세요.');
     }
 
     // -------------------------------------------------------------------------
-    // PAGE 1: 원화 적립 & 목표 비율 맞춤 매수 배분 엔진
+    // 페이지 탭 전환 (1.매수표 / 2.보유자산 / 3.연말절세)
+    // -------------------------------------------------------------------------
+    function switchTab(tabNum) {
+      const target = [1, 2, 3].includes(Number(tabNum)) ? Number(tabNum) : 1;
+      state.activeTab = target;
+      saveState();
+
+      [1, 2, 3].forEach(num => {
+        const sec = document.getElementById(`page-${num}`);
+        const btn = document.getElementById(`tab-btn-${num}`);
+        const mobBtn = document.getElementById(`mob-tab-${num}`);
+
+        if (sec) {
+          if (num === target) sec.classList.remove('hidden');
+          else sec.classList.add('hidden');
+        }
+        if (btn) {
+          btn.className = num === target
+            ? 'tab-active flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer'
+            : 'tab-inactive flex items-center justify-between px-4 py-3.5 rounded-2xl border border-slate-200 transition-all text-left cursor-pointer';
+        }
+        if (mobBtn) {
+          mobBtn.className = num === target
+            ? 'flex flex-col items-center justify-center gap-0.5 text-blue-600 font-extrabold transition cursor-pointer'
+            : 'flex flex-col items-center justify-center gap-0.5 text-slate-500 font-medium transition cursor-pointer';
+        }
+      });
+
+      if (target === 1) renderPage1();
+      if (target === 2) renderPage2();
+      if (target === 3) renderPage3();
+    }
+
+    // -------------------------------------------------------------------------
+    // PAGE 1: 원화 적립 & 3단계 하이브리드 매수 배분 계산기
     // -------------------------------------------------------------------------
     function setInvestKrw(amount) {
       const p = getActiveProfileData();
-      p.investKrw = Number(amount) || 0;
+      p.investKrw = Math.max(0, Number(amount) || 0);
       saveState();
       const inputEl = document.getElementById('invest-krw-input');
       if (inputEl) inputEl.value = p.investKrw;
-      renderPage1(true);
+      renderPage1();
     }
 
     function handleInvestKrwChange(val) {
       const p = getActiveProfileData();
-      p.investKrw = Math.max(0, Number(val) || 0);
+      const num = Math.max(0, parseFloat(val) || 0);
+      p.investKrw = num;
       saveState();
       renderPage1(true);
     }
 
     function setBuyMode(mode) {
       const p = getActiveProfileData();
-      p.buyMode = mode;
+      p.buyMode = mode === 'fractional' ? 'fractional' : 'whole';
       saveState();
-      renderPage1(true);
+      renderPage1();
     }
 
     function handleCoreReserveToggle(checked) {
       const p = getActiveProfileData();
       p.reserveCoreCash = Boolean(checked);
       saveState();
-      renderPage1(true);
+      renderPage1();
     }
 
-    function handleStockPriceChange(ticker, val) {
-      const price = parseFloat(val);
-      if (!isNaN(price) && price > 0) {
-        const stock = state.stocks.find(s => s.ticker === ticker);
-        if (stock) {
-          stock.currentPrice = price;
-          saveState();
-          renderPage1(true);
-          renderPage2(true);
-          renderPage3();
-        }
+    function handleEvenSpreadToggle(checked) {
+      const p = getActiveProfileData();
+      p.evenSpreadZero = Boolean(checked);
+      saveState();
+      renderPage1();
+    }
+
+    function handleStockPriceChange(ticker, val, isLiveTyping = false) {
+      const parsed = parseFloat(val);
+      if (isNaN(parsed) || parsed <= 0) return;
+
+      const stock = state.stocks.find(s => s.ticker === ticker);
+      if (!stock) return;
+
+      stock.currentPrice = parsed;
+      saveState();
+
+      if (isLiveTyping) {
+        // 입력 중에는 포커스가 유지되도록 테이블 전체 재렌더링 대신 셀 값만 즉시 갱신
+        renderPage1(true, true);
+        renderPage2(true, true);
+        renderPage3(true);
+      } else {
+        renderPage1();
+        renderPage2();
+        renderPage3();
       }
     }
 
@@ -1021,6 +1081,7 @@
       const totalUsd = krw / rate;
       const buyMode = p.buyMode || 'whole';
       const reserveCoreCash = p.reserveCoreCash !== false;
+      const evenSpreadZero = p.evenSpreadZero !== false;
 
       const spymStock = state.stocks.find(s => s.ticker === 'SPYM') || state.stocks[2];
       const corePrice = spymStock ? spymStock.currentPrice : 85.70;
@@ -1035,6 +1096,7 @@
             ...s,
             targetUsd,
             baseQty: Math.floor(exactQty),
+            spreadQty: 0,
             bonusQty: Number(Math.max(0, exactQty - Math.floor(exactQty)).toFixed(4)),
             finalQty: exactQty,
             actualUsd,
@@ -1050,6 +1112,7 @@
           leftoverUsd: Math.max(0, totalUsd - spentUsd),
           buyMode,
           reserveCoreCash,
+          evenSpreadZero,
           coreShortage: false,
           corePrice,
           reservedCoreUsd: 0,
@@ -1058,7 +1121,7 @@
       }
 
       // 온주(1주 단위) 매수 모드:
-      // 1) 예산이 SPYM 1주 가격보다 작고 이월 보호가 켜져 있으면 SPYM 50% 몫을 따로 이월 보관
+      // [1단계] 목표 비율 기본 배정 (예산이 SPYM 1주 가격보다 작으면 SPYM 50% 몫 이월 보호)
       const coreShortage = totalUsd > 0 && totalUsd < corePrice;
       const reservedCoreUsd = (coreShortage && reserveCoreCash) ? (totalUsd * 0.5) : 0;
       const effectiveBudget = Math.max(0, totalUsd - reservedCoreUsd);
@@ -1075,6 +1138,7 @@
           ...s,
           targetUsd,
           baseQty,
+          spreadQty: 0,
           bonusQty: 0,
           finalQty: baseQty
         };
@@ -1083,8 +1147,24 @@
       let spentUsd = items.reduce((sum, item) => sum + item.finalQty * item.currentPrice, 0);
       let remUsd = Math.max(0, effectiveBudget - spentUsd);
 
-      // 2) 남은 달러로 목표 비중 오차(|실제비중 - 목표비중|)를 가장 크게 줄이는 종목부터 1주씩 추가 매수
       const candidatePool = items.filter(item => !(item.ticker === 'SPYM' && coreShortage && reserveCoreCash));
+
+      // [2단계] 0주 종목 최대한 고루 1주씩 담기 (주가가 낮은 0주 종목부터 1주씩 배정해 최대한 많은 종목 확보)
+      if (evenSpreadZero) {
+        const zeroItemsByPrice = candidatePool
+          .filter(item => item.finalQty === 0)
+          .sort((a, b) => a.currentPrice - b.currentPrice);
+
+        zeroItemsByPrice.forEach(item => {
+          if (item.currentPrice > 0 && item.currentPrice <= remUsd + 1e-6) {
+            item.spreadQty = 1;
+            item.finalQty += 1;
+            remUsd = Math.max(0, remUsd - item.currentPrice);
+          }
+        });
+      }
+
+      // [3단계] 남은 달러는 원래 비율 맞춤 알고리즘(|실제금액 - 목표배분액| 오차 최소화)으로 끝까지 소진
       const minCandidatePrice = candidatePool.length > 0
         ? Math.min(...candidatePool.map(i => i.currentPrice))
         : Infinity;
@@ -1095,7 +1175,6 @@
         const affordable = candidatePool.filter(item => item.currentPrice <= remUsd + 1e-6);
         if (affordable.length === 0) break;
 
-        // 현재 오차 합계 대비 1주 추가 시 오차 개선폭(score) 계산
         let bestItem = null;
         let bestScore = -Infinity;
 
@@ -1104,11 +1183,7 @@
           const nextVal = (item.finalQty + 1) * item.currentPrice;
           const curDiff = Math.abs(curVal - item.targetUsd);
           const nextDiff = Math.abs(nextVal - item.targetUsd);
-          // 오차가 줄어들수록 큰 양수 점수, 초과하더라도 초과폭이 작을수록 유리
-          const improvement = (curDiff - nextDiff) / Math.max(1, item.targetUsd);
-          // 아직 0주인 종목이 예산 범위 내라면 약간의 우선권 부여
-          const zeroBonus = item.finalQty === 0 ? 0.15 : 0;
-          const score = improvement + zeroBonus;
+          const score = (curDiff - nextDiff) / Math.max(1, item.targetUsd);
 
           if (score > bestScore) {
             bestScore = score;
@@ -1142,6 +1217,7 @@
         leftoverUsd,
         buyMode,
         reserveCoreCash,
+        evenSpreadZero,
         coreShortage,
         corePrice,
         reservedCoreUsd,
@@ -1173,9 +1249,10 @@
       if (leftUsdEl) leftUsdEl.textContent = fmtUsd(plan.leftoverUsd);
       if (leftKrwEl) leftKrwEl.textContent = `약 ${fmtKrw(plan.leftoverUsd * plan.rate)}`;
 
-      // 매수 모드 버튼 상태 동기화
       const wholeBtn = document.getElementById('buy-mode-whole');
       const fracBtn = document.getElementById('buy-mode-fractional');
+      const spreadWrap = document.getElementById('p1-even-spread-wrap');
+      const spreadToggle = document.getElementById('p1-even-spread-toggle');
       const reserveWrap = document.getElementById('p1-core-reserve-wrap');
       const reserveToggle = document.getElementById('p1-core-reserve-toggle');
       const subtitleEl = document.getElementById('p1-table-subtitle');
@@ -1184,20 +1261,20 @@
         if (plan.buyMode === 'fractional') {
           fracBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-blue-600 text-white cursor-pointer';
           wholeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+          if (spreadWrap) spreadWrap.classList.add('opacity-40', 'pointer-events-none');
           if (reserveWrap) reserveWrap.classList.add('opacity-40', 'pointer-events-none');
           if (subtitleEl) subtitleEl.textContent = '온주 + 소수점 매수를 결합하여 모든 종목을 목표 비율(50:20:10:5:5:5:5) 100% 그대로 매수합니다.';
         } else {
           wholeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-900 text-white cursor-pointer';
           fracBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+          if (spreadWrap) spreadWrap.classList.remove('opacity-40', 'pointer-events-none');
           if (reserveWrap) reserveWrap.classList.remove('opacity-40', 'pointer-events-none');
-          if (subtitleEl) subtitleEl.textContent = '정한 비율(50:20:10:5:5:5:5)에 맞춰 온주를 배정하고, 남는 달러로 비중 균형을 유지하며 최대한 주식을 매수합니다.';
+          if (subtitleEl) subtitleEl.textContent = '① 비율 기본 배정 후 ② 0주 종목을 최대한 고루 1주씩 담고 ③ 남은 달러는 원래 비율 맞춤 알고리즘으로 끝까지 소진합니다.';
         }
       }
-      if (reserveToggle) {
-        reserveToggle.checked = plan.reserveCoreCash;
-      }
+      if (spreadToggle) spreadToggle.checked = plan.evenSpreadZero;
+      if (reserveToggle) reserveToggle.checked = plan.reserveCoreCash;
 
-      // SPYM 1주 가격 초과 시 안내 배너
       const alertBanner = document.getElementById('p1-core-alert-banner');
       const alertText = document.getElementById('p1-core-alert-text');
       if (alertBanner && alertText) {
@@ -1213,7 +1290,38 @@
       }
     }
 
-    function renderPage1(skipInputSync = false) {
+    function updatePage1TableCellsInPlace(plan) {
+      plan.rows.forEach(row => {
+        const targetEl = document.getElementById(`p1-target-${row.ticker}`);
+        const baseEl = document.getElementById(`p1-base-${row.ticker}`);
+        const finalEl = document.getElementById(`p1-final-${row.ticker}`);
+        const actualEl = document.getElementById(`p1-actual-${row.ticker}`);
+        const weightEl = document.getElementById(`p1-weight-${row.ticker}`);
+
+        const spreadBadge = row.spreadQty > 0
+          ? `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">+${fmtQty(row.spreadQty)}주(고루)</span>`
+          : '';
+        const bonusBadge = row.bonusQty > 0
+          ? `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">+${fmtQty(row.bonusQty)}주</span>`
+          : '';
+        const weightDiff = row.actualWeight - row.targetWeight;
+        const diffColor = Math.abs(weightDiff) <= 2.5 ? 'text-emerald-600' : 'text-slate-600';
+
+        if (targetEl) targetEl.textContent = fmtUsd(row.targetUsd);
+        if (baseEl) baseEl.textContent = `${row.baseQty}주`;
+        if (finalEl) {
+          finalEl.innerHTML = `<span class="text-sm sm:text-base font-extrabold num-font text-emerald-900">${fmtQty(row.finalQty)}주</span>${spreadBadge}${bonusBadge}`;
+        }
+        if (actualEl) {
+          actualEl.innerHTML = `<div class="font-bold num-font text-slate-900">${fmtUsd(row.actualUsd)}</div><div class="text-[11px] text-slate-500 num-font">${fmtKrw(row.actualUsd * plan.rate)}</div>`;
+        }
+        if (weightEl) {
+          weightEl.innerHTML = `<div class="font-bold num-font ${diffColor}">${row.actualWeight.toFixed(1)}%</div><div class="text-[10px] text-slate-400 num-font">(목표 ${row.targetWeight}%)</div>`;
+        }
+      });
+    }
+
+    function renderPage1(skipInputSync = false, preserveTableFocus = false) {
       const p = getActiveProfileData();
       const inputEl = document.getElementById('invest-krw-input');
       if (inputEl && !skipInputSync && document.activeElement !== inputEl) {
@@ -1226,10 +1334,19 @@
       const tbody = document.getElementById('p1-table-body');
       if (!tbody) return;
 
+      if (preserveTableFocus && tbody.children.length === plan.rows.length) {
+        updatePage1TableCellsInPlace(plan);
+        return;
+      }
+
       tbody.innerHTML = plan.rows.map(row => {
         const badgeColor = row.group === 'safe'
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : (row.targetWeight >= 50 ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200');
+
+        const spreadBadge = row.spreadQty > 0
+          ? `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">+${fmtQty(row.spreadQty)}주(고루)</span>`
+          : '';
 
         const bonusBadge = row.bonusQty > 0
           ? `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">+${fmtQty(row.bonusQty)}주</span>`
@@ -1248,23 +1365,24 @@
               <div class="text-[11px] text-slate-500 mt-0.5">${row.name}</div>
             </td>
             <td class="py-3 px-3 text-right font-bold num-font text-slate-800">${row.targetWeight}%</td>
-            <td class="py-3 px-3 text-right num-font text-slate-600">${fmtUsd(row.targetUsd)}</td>
+            <td id="p1-target-${row.ticker}" class="py-3 px-3 text-right num-font text-slate-600">${fmtUsd(row.targetUsd)}</td>
             <td class="py-3 px-3 text-right bg-blue-50/30">
-              <input type="number" step="0.01" min="0.01" value="${row.currentPrice.toFixed(2)}"
+              <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${row.currentPrice.toFixed(2)}"
                 aria-label="${row.ticker} 현재 주가"
                 class="w-20 sm:w-24 text-right font-bold num-font text-blue-950 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
-                onchange="handleStockPriceChange('${row.ticker}', this.value)" />
+                oninput="handleStockPriceChange('${row.ticker}', this.value, true)"
+                onchange="handleStockPriceChange('${row.ticker}', this.value, false)" />
             </td>
-            <td class="py-3 px-3 text-center num-font text-slate-600">${row.baseQty}주</td>
-            <td class="py-3 px-3 text-center bg-emerald-50/40">
+            <td id="p1-base-${row.ticker}" class="py-3 px-3 text-center num-font text-slate-600">${row.baseQty}주</td>
+            <td id="p1-final-${row.ticker}" class="py-3 px-3 text-center bg-emerald-50/40">
               <span class="text-sm sm:text-base font-extrabold num-font text-emerald-900">${fmtQty(row.finalQty)}주</span>
-              ${bonusBadge}
+              ${spreadBadge}${bonusBadge}
             </td>
-            <td class="py-3 px-3 text-right">
+            <td id="p1-actual-${row.ticker}" class="py-3 px-3 text-right">
               <div class="font-bold num-font text-slate-900">${fmtUsd(row.actualUsd)}</div>
               <div class="text-[11px] text-slate-500 num-font">${fmtKrw(row.actualUsd * plan.rate)}</div>
             </td>
-            <td class="py-3 px-4 text-right">
+            <td id="p1-weight-${row.ticker}" class="py-3 px-4 text-right">
               <div class="font-bold num-font ${diffColor}">${row.actualWeight.toFixed(1)}%</div>
               <div class="text-[10px] text-slate-400 num-font">(목표 ${row.targetWeight}%)</div>
             </td>
@@ -1307,7 +1425,7 @@
     // -------------------------------------------------------------------------
     // PAGE 2: 보유자산 입력 & 리밸런싱 진단
     // -------------------------------------------------------------------------
-    function handlePositionChange(ticker, field, val) {
+    function handlePositionChange(ticker, field, val, isLiveTyping = false) {
       const p = getActiveProfileData();
       if (!p.positions[ticker]) {
         p.positions[ticker] = { qty: 0, avgPrice: 0 };
@@ -1315,8 +1433,8 @@
       const num = Math.max(0, parseFloat(val) || 0);
       p.positions[ticker][field] = num;
       saveState();
-      renderPage2(true);
-      renderPage3();
+      renderPage2(true, isLiveTyping);
+      renderPage3(true);
     }
 
     function clearHoldings() {
@@ -1378,7 +1496,7 @@
       const enriched = items.map(item => {
         const currentWeight = totalEvalUsd > 0 ? (item.evalUsd / totalEvalUsd) * 100 : 0;
         const targetEvalUsd = totalEvalUsd * (item.targetWeight / 100);
-        const diffUsd = targetEvalUsd - item.evalUsd; // +면 부족(매수필요), -면 초과(매도여유)
+        const diffUsd = targetEvalUsd - item.evalUsd;
         const diffShares = item.currentPrice > 0 ? diffUsd / item.currentPrice : 0;
         return {
           ...item,
@@ -1401,7 +1519,51 @@
       };
     }
 
-    function renderPage2(skipFocusInput = false) {
+    function buildPage2GuideHtml(item, totalEvalUsd) {
+      if (totalEvalUsd <= 0) {
+        return `<span class="text-slate-400">보유자산 입력 대기</span>`;
+      }
+      if (Math.abs(item.diffUsd) < item.currentPrice * 0.4) {
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">✓ 목표 비중 적정</span>`;
+      }
+      if (item.diffUsd > 0) {
+        return `
+          <div class="font-bold num-font text-blue-700">+${fmtQty(item.diffShares)}주 추가 매수</div>
+          <div class="text-[11px] text-slate-500 num-font">(${fmtUsd(item.diffUsd)} 부족)</div>
+        `;
+      }
+      return `
+        <div class="font-bold num-font text-amber-700">${fmtQty(Math.abs(item.diffShares))}주 비중 초과</div>
+        <div class="text-[11px] text-slate-500 num-font">(${fmtUsd(Math.abs(item.diffUsd))} 초과)</div>
+      `;
+    }
+
+    function updatePage2TableCellsInPlace(data) {
+      data.items.forEach(item => {
+        const evalEl = document.getElementById(`p2-eval-${item.ticker}`);
+        const plEl = document.getElementById(`p2-pl-${item.ticker}`);
+        const weightEl = document.getElementById(`p2-weight-${item.ticker}`);
+        const guideEl = document.getElementById(`p2-guide-${item.ticker}`);
+
+        const plColor = item.plUsd > 0 ? 'text-emerald-600' : (item.plUsd < 0 ? 'text-rose-600' : 'text-slate-500');
+        const plSign = item.returnPct > 0 ? '+' : '';
+
+        if (evalEl) {
+          evalEl.innerHTML = `<div class="font-bold num-font text-slate-900">${fmtUsd(item.evalUsd)}</div><div class="text-[11px] text-slate-500 num-font">${fmtKrw(item.evalUsd * data.rate)}</div>`;
+        }
+        if (plEl) {
+          plEl.innerHTML = `<div class="font-bold num-font ${plColor}">${fmtSignedUsd(item.plUsd)}</div><div class="text-[11px] font-semibold num-font ${plColor}">${plSign}${item.returnPct.toFixed(1)}%</div>`;
+        }
+        if (weightEl) {
+          weightEl.innerHTML = `<div class="font-bold num-font text-slate-800">${item.currentWeight.toFixed(1)}%</div><div class="text-[10px] text-slate-400">목표 ${item.targetWeight}%</div>`;
+        }
+        if (guideEl) {
+          guideEl.innerHTML = buildPage2GuideHtml(item, data.totalEvalUsd);
+        }
+      });
+    }
+
+    function renderPage2(skipFocusInput = false, preserveTableFocus = false) {
       const data = calculateHoldingsAnalysis();
 
       const costUsdEl = document.getElementById('p2-total-cost-usd');
@@ -1441,69 +1603,60 @@
 
       const tbody = document.getElementById('p2-table-body');
       if (tbody) {
-        tbody.innerHTML = data.items.map(item => {
-          const plColor = item.plUsd > 0 ? 'text-emerald-600' : (item.plUsd < 0 ? 'text-rose-600' : 'text-slate-500');
-          const plSign = item.returnPct > 0 ? '+' : '';
+        if (preserveTableFocus && tbody.children.length === data.items.length) {
+          updatePage2TableCellsInPlace(data);
+        } else {
+          tbody.innerHTML = data.items.map(item => {
+            const plColor = item.plUsd > 0 ? 'text-emerald-600' : (item.plUsd < 0 ? 'text-rose-600' : 'text-slate-500');
+            const plSign = item.returnPct > 0 ? '+' : '';
+            const guideHtml = buildPage2GuideHtml(item, data.totalEvalUsd);
 
-          let guideHtml = `<span class="text-slate-400">보유자산 입력 대기</span>`;
-          if (data.totalEvalUsd > 0) {
-            if (Math.abs(item.diffUsd) < item.currentPrice * 0.4) {
-              guideHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700">✓ 목표 비중 적정</span>`;
-            } else if (item.diffUsd > 0) {
-              guideHtml = `
-                <div class="font-bold num-font text-blue-700">+${fmtQty(item.diffShares)}주 추가 매수</div>
-                <div class="text-[11px] text-slate-500 num-font">(${fmtUsd(item.diffUsd)} 부족)</div>
-              `;
-            } else {
-              guideHtml = `
-                <div class="font-bold num-font text-amber-700">${fmtQty(Math.abs(item.diffShares))}주 비중 초과</div>
-                <div class="text-[11px] text-slate-500 num-font">(${fmtUsd(Math.abs(item.diffUsd))} 초과)</div>
-              `;
-            }
-          }
-
-          return `
-            <tr class="hover:bg-slate-50/80 transition">
-              <td class="py-3 px-4">
-                <div class="font-extrabold num-font text-slate-900">${item.ticker} <span class="text-xs font-semibold text-slate-500">(${item.targetWeight}%)</span></div>
-                <div class="text-[11px] text-slate-500">${item.name}</div>
-              </td>
-              <td class="py-3 px-2.5 text-right bg-blue-50/30">
-                <input type="number" step="any" min="0" value="${item.qty}"
-                  aria-label="${item.ticker} 보유 수량"
-                  class="w-20 sm:w-24 text-right font-bold num-font text-slate-900 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
-                  onchange="handlePositionChange('${item.ticker}', 'qty', this.value)" />
-              </td>
-              <td class="py-3 px-2.5 text-right bg-blue-50/30">
-                <input type="number" step="0.01" min="0" value="${item.avgPrice}"
-                  aria-label="${item.ticker} 평균 단가"
-                  class="w-20 sm:w-24 text-right font-bold num-font text-slate-900 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
-                  onchange="handlePositionChange('${item.ticker}', 'avgPrice', this.value)" />
-              </td>
-              <td class="py-3 px-2.5 text-right bg-blue-50/30">
-                <input type="number" step="0.01" min="0.01" value="${item.currentPrice.toFixed(2)}"
-                  aria-label="${item.ticker} 현재 주가"
-                  class="w-20 sm:w-24 text-right font-bold num-font text-blue-950 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
-                  onchange="handleStockPriceChange('${item.ticker}', this.value)" />
-              </td>
-              <td class="py-3 px-3 text-right">
-                <div class="font-bold num-font text-slate-900">${fmtUsd(item.evalUsd)}</div>
-                <div class="text-[11px] text-slate-500 num-font">${fmtKrw(item.evalUsd * data.rate)}</div>
-              </td>
-              <td class="py-3 px-3 text-right">
-                <div class="font-bold num-font ${plColor}">${fmtSignedUsd(item.plUsd)}</div>
-                <div class="text-[11px] font-semibold num-font ${plColor}">${plSign}${item.returnPct.toFixed(1)}%</div>
-              </td>
-              <td class="py-3 px-3 text-center">
-                <div class="font-bold num-font text-slate-800">${item.currentWeight.toFixed(1)}%</div>
-                <div class="text-[10px] text-slate-400">목표 ${item.targetWeight}%</div>
-              </td>
-              <td class="py-3 px-4 text-right bg-amber-50/30">
-                ${guideHtml}
-              </td>
-            </tr>
-          `;
-        }).join('');
+            return `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-3 px-4">
+                  <div class="font-extrabold num-font text-slate-900">${item.ticker} <span class="text-xs font-semibold text-slate-500">(${item.targetWeight}%)</span></div>
+                  <div class="text-[11px] text-slate-500">${item.name}</div>
+                </td>
+                <td class="py-3 px-2.5 text-right bg-blue-50/30">
+                  <input type="number" inputmode="decimal" step="any" min="0" value="${item.qty}"
+                    aria-label="${item.ticker} 보유 수량"
+                    class="w-20 sm:w-24 text-right font-bold num-font text-slate-900 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                    oninput="handlePositionChange('${item.ticker}', 'qty', this.value, true)"
+                    onchange="handlePositionChange('${item.ticker}', 'qty', this.value, false)" />
+                </td>
+                <td class="py-3 px-2.5 text-right bg-blue-50/30">
+                  <input type="number" inputmode="decimal" step="0.01" min="0" value="${item.avgPrice}"
+                    aria-label="${item.ticker} 평균 단가"
+                    class="w-20 sm:w-24 text-right font-bold num-font text-slate-900 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                    oninput="handlePositionChange('${item.ticker}', 'avgPrice', this.value, true)"
+                    onchange="handlePositionChange('${item.ticker}', 'avgPrice', this.value, false)" />
+                </td>
+                <td class="py-3 px-2.5 text-right bg-blue-50/30">
+                  <input type="number" inputmode="decimal" step="0.01" min="0.01" value="${item.currentPrice.toFixed(2)}"
+                    aria-label="${item.ticker} 현재 주가"
+                    class="w-20 sm:w-24 text-right font-bold num-font text-blue-950 bg-white border border-blue-200 rounded-lg px-2 py-1 focus:outline-none focus:border-blue-600"
+                    oninput="handleStockPriceChange('${item.ticker}', this.value, true)"
+                    onchange="handleStockPriceChange('${item.ticker}', this.value, false)" />
+                </td>
+                <td id="p2-eval-${item.ticker}" class="py-3 px-3 text-right">
+                  <div class="font-bold num-font text-slate-900">${fmtUsd(item.evalUsd)}</div>
+                  <div class="text-[11px] text-slate-500 num-font">${fmtKrw(item.evalUsd * data.rate)}</div>
+                </td>
+                <td id="p2-pl-${item.ticker}" class="py-3 px-3 text-right">
+                  <div class="font-bold num-font ${plColor}">${fmtSignedUsd(item.plUsd)}</div>
+                  <div class="text-[11px] font-semibold num-font ${plColor}">${plSign}${item.returnPct.toFixed(1)}%</div>
+                </td>
+                <td id="p2-weight-${item.ticker}" class="py-3 px-3 text-center">
+                  <div class="font-bold num-font text-slate-800">${item.currentWeight.toFixed(1)}%</div>
+                  <div class="text-[10px] text-slate-400">목표 ${item.targetWeight}%</div>
+                </td>
+                <td id="p2-guide-${item.ticker}" class="py-3 px-4 text-right bg-amber-50/30">
+                  ${guideHtml}
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
       }
 
       // 하단 리밸런싱 코멘트 렌더링
@@ -1608,7 +1761,7 @@
         Object.values(planMap).forEach(item => {
           if (item.qty > 0 && item.gainPerShareKrw < -10) {
             item.sellQty = item.qty;
-            item.realizedKrw = item.sellQty * item.gainPerShareKrw; // 음수
+            item.realizedKrw = item.sellQty * item.gainPerShareKrw;
             harvestedLossKrw += item.realizedKrw;
             item.newAvgPrice = item.currentPrice;
           }
@@ -1645,7 +1798,6 @@
           totalPositiveGainKrw += realizedKrw;
           availableGainKrw = Math.max(0, availableGainKrw - realizedKrw);
 
-          // 즉시 동일 수량 재매수 시 가중평균 새 평단가 계산
           const keptQty = Math.max(0, item.qty - sellQty);
           const totalNewCost = keptQty * item.avgPrice + sellQty * item.currentPrice;
           item.newAvgPrice = item.qty > 0 ? totalNewCost / item.qty : item.currentPrice;
@@ -1803,8 +1955,8 @@
         try {
           const parsed = JSON.parse(textarea.value.trim());
           if (parsed && parsed.profiles) {
-            safeSetStorage(STORAGE_KEY, JSON.stringify(parsed));
-            state = loadState();
+            state = normalizeState(parsed);
+            saveState();
             syncExchangeRateUi();
             switchProfile(state.activeProfile || 'husband');
             switchTab(state.activeTab || 1);
